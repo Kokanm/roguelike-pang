@@ -1160,6 +1160,7 @@ namespace Bubblewright
                 else
                 {
                     climbClock = 0f;
+                    // Stopped mid-ladder: hold whichever frame he is on, standing view until he first moves.
                 }
             }
             else if (Mode == Mode.Fall)
