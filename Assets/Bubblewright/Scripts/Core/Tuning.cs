@@ -504,6 +504,56 @@ namespace Bubblewright
         public float sootChargeSpeed = 11f;
         public float sootChargeHeight = 2f;
 
+        [Header("Boss: Whiteout")]
+        [Tooltip("Rows from the floor up that its hull sweeps clear: every tile below this row count is crushed when it passes (ledges above it are safe).")]
+        public int whiteoutCrushRows = 7;
+        [Tooltip("Phase 1: speed of a charge across the floor (units per second) and the edge glow before it; seconds it waits out of sight between charges (none on the hard road, which charges again at once from the other side).")]
+        public float whiteoutChargeSpeed = 9f;
+        public float whiteoutChargeTell = 0.8f;
+        public float whiteoutChargePause = 1f;
+        [Tooltip("Frost shells in pairs: seconds between pairs while it is on screen, the red shadow before each, and how far apart (units) the pair lands either side of Wick.")]
+        public float whiteoutShellEvery = 1.8f;
+        public float whiteoutShellTell = 0.7f;
+        public float whiteoutShellSpread = 1.7f;
+        [Tooltip("Seconds an ice block made by a frost shell or the freeze beam lasts before it melts.")]
+        public float whiteoutIceLife = 10f;
+        [Tooltip("Phase 2: where its centre anchors (units from the middle, on the right), and the speed it drives there.")]
+        public float whiteoutAnchorX = 7f;
+        public float whiteoutDriveSpeed = 12f;
+        [Tooltip("Freeze beam: edge shadow before it, how long it sweeps, the rest after it, its thickness, how fast it follows Wick's height (units per second) and the lowest and highest it goes.")]
+        public float whiteoutBeamTell = 0.8f;
+        public float whiteoutBeamTime = 2.6f;
+        public float whiteoutBeamRest = 1.6f;
+        public float whiteoutBeamHeight = 0.9f;
+        public float whiteoutBeamTrack = 3f;
+        public float whiteoutBeamYMin = 0.7f;
+        public float whiteoutBeamYMax = 5.5f;
+        [Tooltip("Seconds the beam must rest on a coolant pod before it freezes and cracks.")]
+        public float whiteoutPodFreeze = 1f;
+        [Tooltip("Seconds the reactor stays open once all three pods are cracked, and the hits it takes before it shuts early.")]
+        public float whiteoutOverheat = 4f;
+        public int whiteoutHitsPerOverheat = 4;
+        [Tooltip("Homing ice missiles per salvo (calm road, hard road), edge glow before it, seconds between missiles, turn rate (degrees per second) and life (seconds).")]
+        public int whiteoutMissiles = 2;
+        public int whiteoutMissilesHard = 3;
+        public float whiteoutMissileTell = 0.6f;
+        public float whiteoutMissileGap = 0.4f;
+        public float whiteoutMissileTurn = 40f;
+        public float whiteoutMissileLife = 4f;
+        [Tooltip("Phase 3: first run speed, how much faster each pass (units per second), and the top speed.")]
+        public float whiteoutDriveStart = 6f;
+        public float whiteoutDriveStep = 1f;
+        public float whiteoutDriveMax = 13f;
+        [Tooltip("Exhaust blast at the end of each run: its dust column before it, how long the column of heat stands, and the rest before it turns.")]
+        public float whiteoutVentTell = 0.7f;
+        public float whiteoutVentTime = 0.8f;
+        public float whiteoutVentRest = 0.5f;
+        [Tooltip("Turret spiral: seconds between volleys, arms, how many degrees it turns each volley and the bullet speed.")]
+        public float whiteoutSpiralEvery = 0.5f;
+        public int whiteoutSpiralArms = 3;
+        public float whiteoutSpiralTurn = 37f;
+        public float whiteoutSpiralSpeed = 3.5f;
+
         [Header("Clinger")]
         [Tooltip("A stuck Clinger starts to wobble when Wick crosses the lane straight out from the surface it holds, this close to its centre line (units). Under a ceiling, Wick's centre x; on a floor, Wick's centre x; on a wall, the gap between its centre and Wick's box vertically.")]
         public float clingerTriggerX = 1.5f;
