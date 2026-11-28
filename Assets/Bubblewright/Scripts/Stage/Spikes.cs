@@ -40,7 +40,27 @@ namespace Bubblewright
         public void Tick(float dt)
         {
             if (dt > 0f) clock += dt;
+            SyncViews();
             Refresh(true);
+        }
+
+        /// <summary>Gives a view to every strip a boss added since the last tick, and starts such a strip at its warning.</summary>
+        void SyncViews()
+        {
+            if (map == null) return;
+            var t = Tuning.I;
+            float period = t.spikeDownTime + t.spikeWarnTime + t.spikeUpTime;
+            for (int i = 0; i < map.spikes.Count; i++)
+            {
+                var strip = map.spikes[i];
+                if (strip.startWarn)
+                {
+                    strip.startWarn = false;
+                    if (period > 0.0001f) strip.phase = Mathf.Repeat(t.spikeDownTime - clock, period);
+                }
+                if (i >= views.Count)
+                    views.Add(new StripView { renderer = MakeRenderer(transform), phase = SpikePhase.Down });
+            }
         }
 
         /// <summary>Swap the strips after the map's list changes (the debug toggle). The cycle clock keeps running.</summary>
@@ -80,14 +100,7 @@ namespace Bubblewright
         void BuildViews()
         {
             if (map == null) return;
-            for (int i = 0; i < map.spikes.Count; i++)
-            {
-                views.Add(new StripView
-                {
-                    renderer = MakeRenderer(transform),
-                    phase = SpikePhase.Down,
-                });
-            }
+            SyncViews();
             Refresh(false);
         }
 

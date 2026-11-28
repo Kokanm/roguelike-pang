@@ -60,6 +60,8 @@ namespace Bubblewright
         public Action<int, int> OnTempExpire;
         /// <summary>A pipe finished flashing. The game spawns the Gloop.</summary>
         public Action<PipeLaunch> OnPipe;
+        /// <summary>A spike strip was raised by AddSpikeStrip: col, row, width. Game rebuilds the strips' view.</summary>
+        public Action<int, int, int> OnSpikeStrip;
 
         // ---------------------------------------------------------------- tiles
 
@@ -163,6 +165,27 @@ namespace Bubblewright
             if (cell.kind == TileKind.Empty) return false;
             cell.surface = surface;
             map.Set(c, r, cell);
+            return true;
+        }
+
+        // ---------------------------------------------------------------- spike strips
+
+        /// <summary>
+        /// Raises a retracting spike strip width columns wide on the surface of tile (c, r), or of the ground when r is -1:
+        /// it pokes up its tips at once (the warning) and then cycles like any strip. False when the strip would leave the
+        /// map, sit on an empty cell or a gap, or overlap a strip that is already there.
+        /// </summary>
+        public bool AddSpikeStrip(int c, int r, int width)
+        {
+            if (map == null || width < 1 || c < 0 || c + width > StageMap.Cols || r < -1 || r >= map.Rows) return false;
+            for (int i = c; i < c + width; i++)
+            {
+                if (r < 0 ? map.IsGap(i) : map.Get(i, r).kind == TileKind.Empty) return false;
+            }
+            foreach (var s in map.spikes)
+                if (s.row == r && c < s.col + s.width && s.col < c + width) return false;
+            map.spikes.Add(new StageMap.SpikeStrip { col = c, row = r, width = width, startWarn = true });
+            OnSpikeStrip?.Invoke(c, r, width);
             return true;
         }
 

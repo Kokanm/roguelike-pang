@@ -344,7 +344,9 @@ namespace Bubblewright
                 arena.OpenHatchOf(boss.Phases[phaseIndex]);
                 RefreshHatches();
             }
-            var drop = new Vector2(Mathf.Clamp(boss.Centre.x, -T.HalfWidth + 2f, T.HalfWidth - 2f), T.arenaHeight - 2f);
+            // A crate and a heart fall in the storey the boss stands in (a five-storey arena fights one storey per phase).
+            float storeyBase = Map != null ? Map.StoreyBase(boss.Centre.y) : 0f;
+            var drop = new Vector2(Mathf.Clamp(boss.Centre.x, -T.HalfWidth + 2f, T.HalfWidth - 2f), storeyBase + T.arenaHeight - 2f);
             if (result.dropCrate && dropper != null)
             {
                 var spec = dropper.RollGuaranteed();

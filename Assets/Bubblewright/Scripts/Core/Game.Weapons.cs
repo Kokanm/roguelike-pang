@@ -214,7 +214,9 @@ namespace Bubblewright
 
         void SpawnCrate(WeaponSpec spec, Vector2 at)
         {
-            at.y = Mathf.Clamp(at.y, 0f, T.arenaHeight - WeaponCrate.SizePixels * T.Pixel);
+            float crateTop = Map != null ? Map.StoreyCeiling(at.y) : T.arenaHeight;
+            float crateBase = Map != null ? Map.StoreyBase(at.y) : 0f;
+            at.y = Mathf.Clamp(at.y, crateBase, crateTop - WeaponCrate.SizePixels * T.Pixel);
             crates.Add(WeaponCrate.Create(weaponRoot != null ? weaponRoot : world, at, spec));
         }
 
