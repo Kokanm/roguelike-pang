@@ -279,7 +279,7 @@ namespace Bubblewright
                 return;
             }
 
-            float dt = Mathf.Min(Time.deltaTime, 1f / 30f);
+            float dt = Mathf.Min(Time.deltaTime, 1f / 30f) * DebugTimeScale.Scale(debug.slowMoStep);
 
             if (freeze > 0f) // hit-stop
             {

@@ -14,6 +14,7 @@ namespace Bubblewright
             public bool god;          // bubbles pass through Wick
             public bool freezeTimer;  // the storm clock stops
             public bool spikes;       // add Lava spike strips on any world's stage
+            public int slowMoStep;    // index into DebugTimeScale.Steps; 0 is normal speed
         }
 
         DebugOptions debug;
@@ -105,6 +106,11 @@ namespace Bubblewright
             string summary = null;
             if (debug.god) summary = "GOD MODE";
             if (debug.freezeTimer) summary = summary == null ? "TIMER FROZEN" : summary + " · TIMER FROZEN";
+            if (debug.slowMoStep != 0)
+            {
+                string slow = "SLOW MO " + DebugTimeScale.Label(debug.slowMoStep);
+                summary = summary == null ? slow : summary + " · " + slow;
+            }
             if (debug.spikes) summary = summary == null ? "SPIKES" : summary + " · SPIKES";
             if (Unlocks.DebugAll) summary = summary == null ? "ALL CHARACTERS" : summary + " · ALL CHARACTERS";
             if (testStageIndex >= 0)
@@ -314,6 +320,7 @@ namespace Bubblewright
             }
 
             AddDebugToggle("SPIKES", k, true, debug.spikes, SetDebugSpikes, 90);
+            AddDebugButton("SLOW MO: " + DebugTimeScale.Label(debug.slowMoStep), k, false, () => debug.slowMoStep = DebugTimeScale.Next(debug.slowMoStep), debug.slowMoStep != 0, 80);
             AddDebugToggle("UNLOCK ALL", k, false, Unlocks.DebugAll, v => Unlocks.DebugAll = v, 100);
             AddDebugButton("RESET UNLOCKS", k, false, Unlocks.Reset, minUnits: 100);
 
