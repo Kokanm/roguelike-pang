@@ -19,6 +19,9 @@ namespace Bubblewright
 
         static readonly Dictionary<string, PlaceholderArt.BossSprites> cache = new Dictionary<string, PlaceholderArt.BossSprites>();
         static readonly Dictionary<string, Sprite> potCache = new Dictionary<string, Sprite>();
+        static readonly Dictionary<string, Sprite> lidCache = new Dictionary<string, Sprite>();
+        static readonly Dictionary<string, Sprite> lidFlashCache = new Dictionary<string, Sprite>();
+        static Sprite visorEmberSprite, grateEmberSprite;
 
         public static PlaceholderArt.BossSprites For(Theme theme)
         {
@@ -91,17 +94,8 @@ namespace Bubblewright
                 return c;
             }
 
-            if (pose == Sootjack.WalkPose)
-            {
-                Stilt(c, -Sootjack.FootX - Sootjack.StiltW * 0.5f, -Sootjack.HalfHeight, Sootjack.Clearance);
-                Stilt(c, Sootjack.FootX - Sootjack.StiltW * 0.5f, -Sootjack.HalfHeight, Sootjack.Clearance);
-            }
-            else
-            {
-                // Perched: one short leg at the back corner grips the rim; the stove leans out over the edge.
-                float legBottom = Sootjack.BellyLocalY - Sootjack.LegH;
-                Stilt(c, -Sootjack.FootX - Sootjack.StiltW * 0.5f, legBottom, Sootjack.LegH);
-            }
+            // Articulated spider legs are rendered live by SootjackRig so they step, bend, crouch and grip smoothly;
+            // only the iron hip mounting brackets stay on the stove corners here.
 
             // Belly: the grate in the middle, steel skirts either side.
             Fill(c, -Sootjack.HalfBody, Sootjack.BellyLocalY, Sootjack.HalfBody * 2f, Sootjack.BellyH, Palette.SteelDark);
@@ -116,24 +110,22 @@ namespace Bubblewright
             for (int i = -2; i <= 2; i += 2) Fill(c, i * 1.2f - 0.1f, 1.15f, 0.2f, 0.2f, theme.tileShade); // rivets
             for (int i = 0; i < 5; i++) Fill(c, -3.1f + i * 0.2f, 0.0f - 0.05f, 0.08f, 0.5f, theme.tileShade); // vent slats at the side
 
-            // Rust: a few patches on the stove and its legs, for character.
+            // Iron hip sockets on the lower flanks where the articulated spider legs bolt in.
+            c.Circle(Px(-2.75f), Py(-0.35f), 4.2f, Palette.SteelDark);
+            c.Circle(Px(-2.75f), Py(-0.35f), 2.5f, Palette.Steel);
+            c.Circle(Px(2.75f), Py(-0.35f), 4.2f, Palette.SteelDark);
+            c.Circle(Px(2.75f), Py(-0.35f), 2.5f, Palette.Steel);
+
+            // Rust: a few patches on the stove and pipe, for character.
             RustPatch(c, theme, -2.7f, 1.45f, 0.6f, 0.2f); // a streak along the top band, kept away from the visor so it never reads as an eye
             RustPatch(c, theme, 1.0f, 1.5f, 0.45f, 0.25f);
             RustPatch(c, theme, 2.6f, -0.1f, 0.35f, 0.4f);
-            if (pose == Sootjack.WalkPose) RustPatch(c, theme, Sootjack.FootX, -2.2f, 0.25f, 0.45f);
 
             // The pipe, on the right, with a lighter rim.
             Fill(c, 1.6f, stoveTop, 1f, 1.2f, theme.tileShade);
             Fill(c, 1.5f, stoveTop + 1.0f, 1.2f, 0.2f, theme.tileCap);
             RustPatch(c, theme, 2.1f, stoveTop + 0.4f, 0.25f, 0.2f);
             return c;
-        }
-
-        static void Stilt(PixelCanvas c, float x, float bottom, float height)
-        {
-            Fill(c, x, bottom, Sootjack.StiltW, height, Palette.Steel);
-            Fill(c, x, bottom, 0.1f, height, Palette.SteelDark);
-            Fill(c, x - 0.3f, bottom, Sootjack.StiltW + 0.6f, 0.3f, Palette.SteelDark); // the foot
         }
 
         /// <summary>
@@ -196,6 +188,52 @@ namespace Bubblewright
             var sprite = c.ToSprite("Sootjack_Pot_" + theme.name, new Vector2(13f, 1f), Ppu);
             potCache[theme.name] = sprite;
             return sprite;
+        }
+
+        /// <summary>
+        /// Hinged iron damper cap that sits on Sootjack's chimney pipe; pivoted on its left hinge pin so rotating it
+        /// lifts the lid open on coughs and chatters it on smoke puffs.
+        /// </summary>
+        public static Sprite PipeLid(Theme theme, bool flash = false)
+        {
+            var dict = flash ? lidFlashCache : lidCache;
+            if (dict.TryGetValue(theme.name, out var cached) && cached != null && cached.texture != null) return cached;
+            var c = new PixelCanvas(22, 8);
+            c.Rect(1, 1, 20, 3, Palette.Steel);
+            c.Rect(1, 3, 20, 1, Palette.SteelLight);
+            c.Rect(1, 1, 20, 1, Palette.SteelDark);
+            c.Rect(6, 4, 8, 2, theme.tileShade);  // little damper handle on top
+            c.Rect(7, 5, 6, 1, theme.tileCap);
+            c.Rect(1, 1, 2, 3, Palette.SteelDark); // hinge knuckle on the left
+            c.Outline(Palette.Ink);
+            var pivot = new Vector2(2f, 2f);
+            var sprite = flash
+                ? c.Silhouette(Palette.Cream).ToSprite("Sootjack_PipeLid_Flash_" + theme.name, pivot, Ppu)
+                : c.ToSprite("Sootjack_PipeLid_" + theme.name, pivot, Ppu);
+            dict[theme.name] = sprite;
+            return sprite;
+        }
+
+        /// <summary>Inner furnace ember bar for the visor slit (tinted and pulsed live by SootjackRig).</summary>
+        public static Sprite VisorEmber()
+        {
+            if (visorEmberSprite != null && visorEmberSprite.texture != null) return visorEmberSprite;
+            var c = new PixelCanvas(56, 3);
+            c.Rect(1, 0, 54, 3, Palette.Mix(Palette.Saffron, Palette.Cream, 0.35f));
+            c.Rect(4, 1, 48, 1, Palette.Cream);
+            visorEmberSprite = c.ToSprite("Sootjack_VisorEmber", new Vector2(28f, 1.5f), Ppu);
+            return visorEmberSprite;
+        }
+
+        /// <summary>Pulsing coal-glow overlay for the open belly grate.</summary>
+        public static Sprite GrateEmber()
+        {
+            if (grateEmberSprite != null && grateEmberSprite.texture != null) return grateEmberSprite;
+            var c = new PixelCanvas(42, 5);
+            c.Rect(0, 0, 42, 5, Palette.Saffron);
+            c.Rect(2, 1, 38, 3, Palette.Cream);
+            grateEmberSprite = c.ToSprite("Sootjack_GrateEmber", new Vector2(21f, 2.5f), Ppu);
+            return grateEmberSprite;
         }
     }
 }

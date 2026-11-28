@@ -516,10 +516,10 @@ namespace Bubblewright
             return true;
         }
 
-        /// <summary>Lamp Lance: the screen shakes for this long (no game running: nothing).</summary>
+        /// <summary>Lamp Lance: adds camera trauma scaled to the requested burst duration (no game running: nothing).</summary>
         public static void LanceShake(float seconds)
         {
-            if (active != null) active.shake = Mathf.Max(active.shake, seconds);
+            if (active != null) active.AddTrauma(Mathf.Clamp01(seconds / Mathf.Max(0.05f, active.T.shakeTime) * active.T.mediumTrauma));
         }
     }
 

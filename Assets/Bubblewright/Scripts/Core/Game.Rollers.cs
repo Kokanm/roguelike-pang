@@ -75,13 +75,15 @@ namespace Bubblewright
             if (r.AbsorbHit())
             {
                 // Steel rings and sparks; a ceramic ball cracks. Either way the shot is spent and nothing pops.
-                fx.Sparkle(r.Position, r.Steel ? Palette.SteelLight : Palette.Cream);
-                Sfx.Play(Sound.Bounce, r.Steel ? 2f : 1.6f, 0.6f);
+                fx.Sparks(r.Position, r.Steel ? Palette.SteelLight : Palette.Cream, Palette.Pearl, 5, Vector2.up, 4.5f, 120f);
+                AddTrauma(T.smallTrauma * 0.65f);
+                Sfx.Play(Sound.Clink, r.Steel ? 1.15f : 0.85f, 0.65f);
                 return;
             }
             r.Swell(T.popSwell);
             hitRollers.Add(r);
-            freeze = Mathf.Max(freeze, T.popHitStop);
+            hitStop.Trigger(T.popHitStop);
+            if (r.Tier == 0) AddTrauma(T.smallTrauma);
         }
 
         void PopHitRollers()

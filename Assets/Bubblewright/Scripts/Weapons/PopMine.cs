@@ -499,7 +499,7 @@ namespace Bubblewright
         /// <summary>Stage cleared: the mines left pop harmlessly during the celebration.</summary>
         void PopMinesHarmlessly() => mines?.PopHarmlessly();
 
-        /// <summary>Pop Mine blast feedback: red and yellow sparks, a pop and a 1 px shake.</summary>
+        /// <summary>Pop Mine blast feedback: red and yellow sparks, a pop and a medium shake.</summary>
         public static void MineBlastFx(Vector2 at)
         {
             var g = active;
@@ -507,7 +507,7 @@ namespace Bubblewright
             g.fx.Sparkle(at, Palette.Spark);
             g.fx.Sparkle(at + new Vector2(0.3f, 0.2f), Palette.SparkCore);
             g.fx.Sparkle(at + new Vector2(-0.3f, 0.3f), Palette.Spark);
-            g.shake = Mathf.Max(g.shake, g.T.shakeTime * 0.5f);
+            g.AddTrauma(g.T.mediumTrauma * 0.8f);
             Sfx.Play(Sound.Pop, 0.6f, 0.9f);
         }
 

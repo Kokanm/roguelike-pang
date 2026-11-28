@@ -44,9 +44,9 @@ namespace Bubblewright
 
         State state;
         float stateTime;
-        float freeze;
+        HitStopTracker hitStop;
         float slowMo;
-        float shake;
+        TraumaShake cameraShake;
         bool turnedForCelebration, celebrating;
         float shotTimer;
         float stormClock, stormBanner;
@@ -279,12 +279,14 @@ namespace Bubblewright
                 return;
             }
 
+            float realDt = Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
             float dt = Mathf.Min(Time.deltaTime, 1f / 30f) * DebugTimeScale.Scale(debug.slowMoStep);
 
-            if (freeze > 0f) // hit-stop
+            if (hitStop.Active) // hit-stop: buffer presses so input never feels dropped, and keep decaying camera shake
             {
-                freeze -= dt;
-                UpdateCamera(dt);
+                if (state == State.Play) hitStop.BufferInput(input.JumpPressed, input.FirePressed, input.WeaponPressed);
+                hitStop.Step(realDt);
+                UpdateCamera(dt, realDt);
                 touchView.Refresh(input, T, state == State.Play && wick.NearLadder, camPanY);
                 return;
             }
@@ -310,7 +312,7 @@ namespace Bubblewright
             }
 
             fx.Tick(dt);
-            UpdateCamera(dt);
+            UpdateCamera(dt, realDt);
             if (state != State.Title && state != State.Select) touchView.Refresh(input, T, state == State.Play && wick.NearLadder, camPanY);
         }
 
@@ -327,11 +329,18 @@ namespace Bubblewright
             }
         }
 
+        bool playJumpPressed, playFirePressed, playWeaponPressed;
+
         void TickPlay(float dt)
         {
+            playJumpPressed = input.JumpPressed;
+            playFirePressed = input.FirePressed;
+            playWeaponPressed = input.WeaponPressed;
+            hitStop.ConsumeBuffers(ref playJumpPressed, ref playFirePressed, ref playWeaponPressed);
+
             wick.GapDamageEnabled = !debug.god;
             if (Map != null) SyncStoreys(wick.FeetY);
-            wick.Tick(input.Move, input.Climb, input.JumpPressed, dt, true);
+            wick.Tick(input.Move, input.Climb, playJumpPressed, dt, true);
             WickFeet = wick.transform.position;
             WickBox = wick.Hitbox;
             if (wick.ConsumeGapFall()) AfterWickHurt(); // a gap took a heart: same freeze, sound and game over as any hit
@@ -355,7 +364,7 @@ namespace Bubblewright
             bool shootDown = wick.Mode == Mode.Fall && input.MoveY < 0f;
             var shotTip = shootDown ? wick.DownShotStart : wick.LauncherTip;
             bool canFire = !Map.IsSolid(StageMap.Col(shotTip.x), StageMap.Row(shotTip.y));
-            if (canFire && HarpoonReady(free != null) && (input.FirePressed || (T.holdToRefire && input.FireHeld && (!anyActive || shotTimer >= T.multiShotGap))))
+            if (canFire && HarpoonReady(free != null) && (playFirePressed || (T.holdToRefire && input.FireHeld && (!anyActive || shotTimer >= T.multiShotGap))))
             {
                 bool fired = FireHeadVolley(); // a held harpoon head fires its own volley instead (Game.Weapons.cs)
                 if (!fired && free != null)
@@ -397,8 +406,9 @@ namespace Bubblewright
                     {
                         // A steel Pogo: the harpoon glances off.
                         h.Hide();
-                        fx.Sparkle(bubbles[i].Position, Palette.SteelLight);
-                        Sfx.Play(Sound.Bounce, 1.8f, 0.5f);
+                        fx.Sparks(bubbles[i].Position, Palette.SteelLight, Palette.Cream, 5, Vector2.down, 4.5f, 110f);
+                        AddTrauma(T.smallTrauma * 0.5f);
+                        Sfx.Play(Sound.Clink, 1.05f, 0.55f);
                         break;
                     }
                     if (!bubbles[i].CanBeHit || h.Ignores(bubbles[i]) || !h.Hits(bubbles[i])) continue;
@@ -468,8 +478,8 @@ namespace Bubblewright
             storm = true;
             stormClock = Mathf.Max(stormClock, StageTimeLimit);
             stormBanner = 1.8f;
-            shake = T.shakeTime * 2f;
-            Sfx.Play(Sound.Hurt, 0.6f, 0.9f);
+            AddFeedback(FeedbackTier.Large);
+            Sfx.Play(Sound.PhaseBreak, 0.85f, 0.85f);
             for (int i = 0; i < bubbles.Count; i++)
                 if (bubbles[i] != null && IsStoreyAwake(bubbles[i].HomeStorey)) bubbles[i].OnStorm();
         }
@@ -589,14 +599,16 @@ namespace Bubblewright
             if (b.AbsorbHit())
             {
                 // A ceramic bubble cracks: the shot is spent, nothing pops yet.
-                fx.Sparkle(b.Position, Palette.Cream);
-                Sfx.Play(Sound.Bounce, 1.6f, 0.6f);
+                fx.Sparks(b.Position, Palette.Cream, Palette.Pearl, 6, Vector2.down, 4.5f, 130f);
+                AddTrauma(T.smallTrauma * 0.75f);
+                Sfx.Play(Sound.Clink, 0.85f, 0.65f);
                 return;
             }
             b.Swell(T.popSwell);
             hitBubbles.Add(b);
-            freeze = Mathf.Max(freeze, T.popHitStop);
-            if (b.Tier == 0) shake = T.shakeTime; // only XL pops shake, so it keeps its meaning
+            hitStop.Trigger(T.popHitStop);
+            if (b.Tier == 0) AddTrauma(T.mediumTrauma); // XL pops punch cleanly without shaking on tiny tiers
+            else if (b.Tier == 1) AddTrauma(T.smallTrauma);
         }
 
         void PopHitBubbles()
@@ -659,28 +671,26 @@ namespace Bubblewright
             return PogoHopDistance(tier) / Mathf.Max(0.2f, flight);
         }
 
-        void UpdateCamera(float dt)
+        void AddTrauma(float amount) => cameraShake.Add(amount);
+
+        void AddFeedback(FeedbackTier tier)
         {
-            if (freeze <= 0f) TickStoreyPan(dt);
+            switch (tier)
+            {
+                case FeedbackTier.Small: cameraShake.Add(T.smallTrauma); break;
+                case FeedbackTier.Medium: cameraShake.Add(T.mediumTrauma); break;
+                case FeedbackTier.Large: cameraShake.Add(T.largeTrauma); break;
+            }
+        }
+
+        void UpdateCamera(float dt, float realDt)
+        {
+            if (!hitStop.Active) TickStoreyPan(dt);
             var pos = cameraHome;
             pos.y += camPanY;
-            bool shaking = false;
-            if (shake > 0f)
-            {
-                shake -= dt;
-                shaking = true;
-            }
-            if (tileShakeFrames > 0)
-            {
-                tileShakeFrames--;
-                shaking = true;
-            }
-            if (shaking)
-            {
-                float px = 1f / T.pixelsPerUnit;
-                pos.x += Random.Range(-T.shakePixels, T.shakePixels + 1) * px;
-                pos.y += Random.Range(-T.shakePixels, T.shakePixels + 1) * px;
-            }
+            Vector2 offset = cameraShake.Tick(realDt, T.shakeDecay, T.maxShakePixels, T.pixelsPerUnit, FeelSettings.ShakeStrength);
+            pos.x += offset.x;
+            pos.y += offset.y;
             cam.transform.position = pos;
             if (background != null)
                 background.transform.localPosition = new Vector3(0f, camPanY, 0f);

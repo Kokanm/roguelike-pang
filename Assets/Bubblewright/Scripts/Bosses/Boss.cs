@@ -4,6 +4,18 @@ using UnityEngine;
 namespace Bubblewright
 {
     /// <summary>
+    /// Optional animated visual rig attached to a Boss (e.g. articulated spider legs, hinged pipe lid, furnace glow).
+    /// Ticked by Boss.Tick so hit-stop, slow-motion and pause freeze it in lockstep; strictly visual and never alters
+    /// collision parts or Boss.Centre.
+    /// </summary>
+    public interface IBossVisual
+    {
+        void Tick(Boss boss, float dt);
+        void Sync(Boss boss, bool starkFlash, Color tint);
+        void Dispose();
+    }
+
+    /// <summary>
     /// A boss: parts (armour and cores) that move with it, and phases. It slides in from above during the stage
     /// intro, then its current phase runs. Weapons hurt it only through BossFight.Hit, which lets an open core take
     /// the damage and clinks off armour. When a phase's health segment is gone the boss staggers, then the next phase
@@ -55,6 +67,8 @@ namespace Bubblewright
 
         /// <summary>What the boss's phases may ask of the stage (patterns, tells, the arena). Game sets it; null in a bare test.</summary>
         public IBossStage Stage { get; set; }
+        /// <summary>Optional procedural/animated visual rig (articulated legs, lids, glows). Strictly visual.</summary>
+        public IBossVisual Visual { get; set; }
         /// <summary>
         /// True while the boss is out of sight (inside a chimney): it is not drawn, no weapon touches it and it does not
         /// hurt Wick.
@@ -79,6 +93,8 @@ namespace Bubblewright
         public System.Action<int, Vector2> OnHurt;
         /// <summary>A part with health of its own broke.</summary>
         public System.Action<BossPart> OnPartBroken;
+        /// <summary>Discrete visual/audio feel cue from the boss or its current phase (never affects simulation).</summary>
+        public System.Action<BossCue, Vector2> OnCue;
         /// <summary>True for the boss of a hard world: more health, a faster walk and faster attacks.</summary>
         public bool Hard { get; private set; }
         /// <summary>Called when the boss fires: where from, and the direction (unit length) of each bullet.</summary>
@@ -122,6 +138,47 @@ namespace Bubblewright
         float open;                                   // seconds the visor stays open after releasing a balloon
         float flash;
         Vector2 shakeOffset;
+        ScaleSpring visualSpring;
+        Vector2 anticipateScale = Vector2.one;
+        Vector2 visualOffset;
+        float recoilY;
+        float staggerSteamClock;
+
+        /// <summary>Current visual-only local scale of the boss sprite (always returns to exact Vector3.one at rest).</summary>
+        public Vector3 VisualScale => transform.localScale;
+        /// <summary>True while the boss body SpriteRenderer is visible (false when Hidden or after Hide).</summary>
+        public bool BodyVisible => body != null && body.enabled;
+
+        /// <summary>Emits a discrete game-feel cue for Game to drive FX, SFX and trauma.</summary>
+        public void EmitCue(BossCue cue, Vector2 at) => OnCue?.Invoke(cue, at);
+
+        /// <summary>Triggers an eased visual-only squash/stretch pop (never alters collision parts or Centre).</summary>
+        public void PopVisual(Vector2 startScale, float duration = 0.18f)
+        {
+            visualSpring.Trigger(startScale, duration);
+            UpdateVisual();
+        }
+
+        /// <summary>Applies a brief upward visual-only recoil jolt (e.g., struck from below in the grate).</summary>
+        public void RecoilUp(float units)
+        {
+            recoilY = Mathf.Max(recoilY, units);
+            UpdateVisual();
+        }
+
+        /// <summary>Sets visual-only anticipation squash/stretch and offset during wind-up tells.</summary>
+        public void SetAnticipate(Vector2 scale, Vector2 offset)
+        {
+            anticipateScale = scale;
+            visualOffset = offset;
+        }
+
+        /// <summary>Clears any visual-only anticipation immediately back to neutral.</summary>
+        public void ClearAnticipate()
+        {
+            anticipateScale = Vector2.one;
+            visualOffset = Vector2.zero;
+        }
 
         /// <summary>Creates a legacy boss from a spec (today's six bosses); hard is true when the run took the hard road into that world.</summary>
         public static Boss Create(Transform parent, BossSpec spec, int world, Theme theme, bool hard = false) =>
@@ -164,6 +221,8 @@ namespace Bubblewright
             if (hard) def.ApplyHard(boss);
             boss.PhaseIndex = 0;
             boss.PhaseHp = SegmentHp(boss.phases[0]);
+            boss.visualSpring.Reset();
+            boss.ClearAnticipate();
             boss.phases[0].Enter(boss);
             boss.UpdateVisual();
             return boss;
@@ -347,14 +406,24 @@ namespace Bubblewright
             if (Dying) return;
             Dying = true;
             DyingTime = 0f;
+            ClearAnticipate();
+            recoilY = 0f;
+            visualSpring.Reset();
             tell.enabled = false;
         }
 
         public void Hide()
         {
             body.enabled = tell.enabled = false;
+            ClearAnticipate();
+            visualSpring.Reset();
+            shakeOffset = Vector2.zero;
+            recoilY = 0f;
             foreach (var m in markers.Values) if (m != null) m.enabled = false;
+            Visual?.Sync(this, false, Color.white);
         }
+
+        void OnDestroy() => Visual?.Dispose();
 
         /// <summary>
         /// Advances the boss. It only slides in until the intro is over, then moves and shoots. target is the centre
@@ -363,21 +432,29 @@ namespace Bubblewright
         /// </summary>
         public void Tick(float dt, Vector2 target, bool playing, float speedScale = 1f, int bubblesAlive = 0)
         {
-            if (flash > 0f) flash -= dt;
-            if (open > 0f) open -= dt;
-            if (clinkCooldown > 0f) clinkCooldown -= dt;
+            if (flash > 0f) flash = Mathf.Max(0f, flash - dt);
+            if (open > 0f) open = Mathf.Max(0f, open - dt);
+            if (clinkCooldown > 0f) clinkCooldown = Mathf.Max(0f, clinkCooldown - dt);
+            visualSpring.Tick(dt);
+            if (recoilY > 0f) recoilY = Mathf.MoveTowards(recoilY, 0f, 3.4f * dt);
 
             if (Dying)
             {
                 DyingTime += dt;
                 float px = 1f / T.pixelsPerUnit;
-                shakeOffset = new Vector2(Random.Range(-1, 2), Random.Range(-1, 2)) * px;
+                float ramp = Mathf.Clamp01(DyingTime / Mathf.Max(0.05f, T.bossDeathShake));
+                float amp = Mathf.Lerp(1f, 3.2f, ramp) * px;
+                shakeOffset = new Vector2(
+                    Mathf.Sin(DyingTime * 52f) * 0.7f + Mathf.Sin(DyingTime * 89f) * 0.3f,
+                    Mathf.Sin(DyingTime * 61f + 1.1f) * 0.7f + Mathf.Sin(DyingTime * 97f + 0.7f) * 0.3f) * amp;
+                Visual?.Tick(this, dt);
                 UpdateVisual();
                 return;
             }
 
             if (!Entered)
             {
+                bool wasEntered = Entered;
                 entrance = Mathf.Min(EntranceTime, entrance + dt);
                 float k = Mathf.Clamp01(entrance / EntranceTime);
                 float ease = 1f - (1f - k) * (1f - k);
@@ -388,6 +465,12 @@ namespace Bubblewright
                     y = Mathf.Lerp(StartY, T.bossY, ease);
                     if (Entered) y = T.bossY;
                 }
+                if (!wasEntered && Entered)
+                {
+                    PopVisual(new Vector2(1.20f, 0.82f), 0.22f);
+                    EmitCue(BossCue.EntranceLand, new Vector2(x, Mathf.Max(0f, y - Size.y * 0.5f)));
+                }
+                Visual?.Tick(this, dt);
                 UpdateVisual();
                 return; // no sideways move and no shots until it has slid in
             }
@@ -397,16 +480,40 @@ namespace Bubblewright
                 if (Staggering)
                 {
                     StaggerLeft -= dt;
+                    TickStaggerVisual(dt);
                     if (StaggerLeft <= 0f) EndStagger();
                 }
                 else
                 {
+                    shakeOffset = Vector2.zero;
                     Phase.Tick(this, dt, target, speedScale, bubblesAlive);
                     CheckPhase();
                 }
             }
-            else if (!Staggering) Phase.Idle(this, dt);
+            else if (!Staggering)
+            {
+                shakeOffset = Vector2.zero;
+                Phase.Idle(this, dt);
+            }
+            Visual?.Tick(this, dt);
             UpdateVisual();
+        }
+
+        void TickStaggerVisual(float dt)
+        {
+            float total = Mathf.Max(0.01f, T.bossStaggerTime);
+            float p = 1f - Mathf.Clamp01(StaggerLeft / total);
+            float decay = 1f - Ease.OutQuad(p);
+            float px = 1f / T.pixelsPerUnit;
+            float amp = decay * 2.4f * px;
+            shakeOffset = new Vector2(Mathf.Sin(p * 42f) * amp, Mathf.Sin(p * 29f + 0.8f) * amp * 0.5f);
+            Tilt = Mathf.Lerp(-6f, 0f, Ease.OutQuad(p)) + Mathf.Sin(p * 28f) * 2.5f * decay;
+            staggerSteamClock -= dt;
+            if (staggerSteamClock <= 0f)
+            {
+                staggerSteamClock = 0.24f;
+                EmitCue(BossCue.StaggerSteam, new Vector2(x, y + Size.y * 0.35f));
+            }
         }
 
         /// <summary>Ends the phase when it is done: the last one is the defeat (health 0), any other starts the stagger.</summary>
@@ -415,15 +522,22 @@ namespace Bubblewright
             if (Hp <= 0 || !Phase.Done(this)) return;
             if (IsLastPhase) { PhaseHp = 0; return; }
             Phase.Exit(this);
+            ClearAnticipate();
             Staggering = true;
             StaggerLeft = T.bossStaggerTime;
+            staggerSteamClock = 0.05f;
             CloseAllParts();
+            PopVisual(new Vector2(1.18f, 0.84f), 0.24f);
             OnPhaseBreak?.Invoke(PhaseIndex);
         }
 
         void EndStagger()
         {
             Staggering = false;
+            shakeOffset = Vector2.zero;
+            Tilt = 0f;
+            ClearAnticipate();
+            PopVisual(new Vector2(0.92f, 1.10f), 0.20f);
             PhaseIndex++;
             PhaseHp = SegmentHp(Phase);
             Phase.Enter(this);
@@ -554,20 +668,53 @@ namespace Bubblewright
         void UpdateVisual()
         {
             float px = 1f / T.pixelsPerUnit;
-            var p = new Vector2(Mathf.Round((x + shakeOffset.x) / px) * px, Mathf.Round((y + shakeOffset.y) / px) * px);
+            var p = new Vector2(
+                Mathf.Round((x + shakeOffset.x + visualOffset.x) / px) * px,
+                Mathf.Round((y + shakeOffset.y + visualOffset.y + recoilY) / px) * px);
             transform.position = new Vector3(p.x, p.y, 0f);
-            bool flashing = flash > 0f || (Dying && Mathf.FloorToInt(DyingTime * 16f) % 2 == 0);
+
+            // Keep dying flash at <= 3 flashes/s (WCAG 2.3.1), and replace stark white flash with warm tint when ReduceFlash is on.
+            bool dyingFlash = Dying && Mathf.FloorToInt(DyingTime * 6f) % 2 == 0;
+            bool wantFlash = flash > 0f || dyingFlash;
+            bool starkFlash = wantFlash && !FeelSettings.ReduceFlash;
             var set = sprites.Pose(Pose);
-            body.sprite = flashing ? set.flash : Open || AnyCoreOpen ? set.open : Opening && set.opening != null ? set.opening : set.body;
+            body.sprite = starkFlash ? set.flash : Open || AnyCoreOpen ? set.open : Opening && set.opening != null ? set.opening : set.body;
+            if (wantFlash && FeelSettings.ReduceFlash)
+                body.color = new Color(1f, 0.78f, 0.68f, 1f);
+            else if (Staggering)
+                body.color = Color.Lerp(Color.white, new Color(0.88f, 0.85f, 0.94f, 1f), 0.5f);
+            else
+                body.color = Color.white;
+
+            Vector3 spring = visualSpring.Active ? visualSpring.Current : Vector3.one;
+            Vector3 scale = new Vector3(spring.x * anticipateScale.x, spring.y * anticipateScale.y, 1f);
+            if (Dying)
+            {
+                float ramp = Mathf.Clamp01(DyingTime / Mathf.Max(0.05f, T.bossDeathShake));
+                float pulse = 1f + ramp * 0.08f + Mathf.Sin(DyingTime * 20f) * 0.03f;
+                scale = new Vector3(pulse, pulse, 1f);
+            }
+            transform.localScale = scale;
             transform.rotation = Quaternion.Euler(0f, 0f, Flip ? -Tilt : Tilt);
             body.flipX = Flip;
             body.enabled = !Hidden;
             // Markers are children, so they follow the boss unless they are put back on their own spot.
+            // Reset their lossy scale compensation so pot markers never squash when Sootjack squashes.
+            Vector3 invScale = new Vector3(
+                Mathf.Abs(scale.x) > 1e-4f ? 1f / scale.x : 1f,
+                Mathf.Abs(scale.y) > 1e-4f ? 1f / scale.y : 1f,
+                1f);
             foreach (var m in markers)
-                if (m.Value != null && markerAt.TryGetValue(m.Key, out var at)) m.Value.transform.position = new Vector3(at.x, at.y, 0f);
+                if (m.Value != null && markerAt.TryGetValue(m.Key, out var at))
+                {
+                    m.Value.transform.position = new Vector3(at.x, at.y, 0f);
+                    m.Value.transform.rotation = Quaternion.identity;
+                    m.Value.transform.localScale = invScale;
+                }
             tell.sprite = set.tell;
             tell.flipX = Flip;
-            tell.enabled = !Hidden && !flashing && TellOn;
+            tell.enabled = !Hidden && !starkFlash && TellOn;
+            Visual?.Sync(this, starkFlash, body.color);
         }
     }
 }

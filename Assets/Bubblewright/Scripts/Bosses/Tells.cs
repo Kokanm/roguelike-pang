@@ -22,6 +22,7 @@ namespace Bubblewright
             public Action fire;
             public bool isTell;
             public SpriteRenderer view;
+            public SpriteRenderer edgeA, edgeB; // framing lines / inner core accents
         }
 
         readonly List<Entry> entries = new List<Entry>();
@@ -48,7 +49,7 @@ namespace Bubblewright
         {
             float lead = Lead(requestedLead);
             var e = new Entry { kind = kind, area = area, total = lead, left = lead, fire = fire, isTell = true };
-            if (parent != null) e.view = MakeView(kind, area);
+            if (parent != null) BuildView(e);
             entries.Add(e);
             return lead;
         }
@@ -84,16 +85,30 @@ namespace Bubblewright
             entries.Clear();
         }
 
-        SpriteRenderer MakeView(TellKind kind, Rect area)
+        void BuildView(Entry e)
         {
-            var go = new GameObject("Tell " + kind);
+            e.view = MakeRectSprite("Tell " + e.kind, parent, Colour(e.kind), 5);
+            if (e.kind == TellKind.LitLane)
+            {
+                // Crisp side borders so the safe lane reads immediately as a framed corridor.
+                e.edgeA = MakeRectSprite("Edge L", e.view.transform, Palette.Cream, 6);
+                e.edgeB = MakeRectSprite("Edge R", e.view.transform, Palette.Cream, 6);
+            }
+            else if (e.kind == TellKind.EdgeGlow || e.kind == TellKind.RedShadow)
+            {
+                e.edgeA = MakeRectSprite("Core", e.view.transform, Palette.Cream, 6);
+            }
+            Pulse(e);
+        }
+
+        static SpriteRenderer MakeRectSprite(string name, Transform parent, Color colour, int order)
+        {
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = PlaceholderArt.I.Pixel;
-            sr.color = Colour(kind);
-            go.transform.position = area.center;
-            go.transform.localScale = new Vector3(area.width * Tuning.I.pixelsPerUnit, area.height * Tuning.I.pixelsPerUnit, 1f);
-            Sorting.Apply(sr, Layer.FX, 5);
+            sr.color = colour;
+            Sorting.Apply(sr, Layer.FX, order);
             Game.ApplySpriteMaterial(sr);
             return sr;
         }
@@ -104,19 +119,80 @@ namespace Bubblewright
             {
                 case TellKind.EdgeGlow: return Palette.Lemon;
                 case TellKind.DustColumn: return Palette.Cream;
-                case TellKind.LitLane: return Palette.Lemon;
+                case TellKind.LitLane: return Palette.Mint;
                 default: return Palette.Coral;
             }
         }
 
-        /// <summary>Fades in and flickers faster as the attack nears.</summary>
+        /// <summary>Distinct eased motion per tell kind, with WCAG-safe pulse (and steady ramp under ReduceFlash).</summary>
         static void Pulse(Entry e)
         {
-            float progress = 1f - Mathf.Clamp01(e.left / e.total);
-            float flicker = 0.5f + 0.5f * Mathf.Sin(progress * progress * 40f);
-            var c = e.view.color;
-            c.a = Mathf.Lerp(0.15f, 0.55f, progress) * Mathf.Lerp(0.6f, 1f, flicker);
+            float progress = 1f - Mathf.Clamp01(e.left / Mathf.Max(0.01f, e.total));
+            float eased = Ease.OutQuad(progress);
+            float pulse = FeelSettings.ReduceFlash
+                ? 1f
+                : Mathf.Lerp(0.72f, 1f, 0.5f + 0.5f * Mathf.Sin(progress * 18f));
+            float ppu = Tuning.I.pixelsPerUnit;
+            var area = e.area;
+
+            Vector2 center = area.center;
+            float w = area.width;
+            float h = area.height;
+            float alpha = Mathf.Lerp(0.18f, 0.52f, eased) * pulse;
+
+            switch (e.kind)
+            {
+                case TellKind.RedShadow:
+                    // Grows smoothly from a small spot into the full landing footprint.
+                    float grow = Mathf.Lerp(0.35f, 1f, eased);
+                    w = area.width * grow;
+                    h = area.height * Mathf.Lerp(0.6f, 1f, eased);
+                    alpha = Mathf.Lerp(0.25f, 0.65f, eased) * pulse;
+                    break;
+                case TellKind.DustColumn:
+                    // Rises upward from the bottom edge as pressure builds.
+                    float rise = Mathf.Lerp(0.25f, 1f, eased);
+                    h = area.height * rise;
+                    center.y = area.yMin + h * 0.5f;
+                    w = area.width * Mathf.Lerp(0.75f, 1.05f, eased);
+                    break;
+                case TellKind.EdgeGlow:
+                    // Surges inward from the wall or pipe edge.
+                    w = area.width * Mathf.Lerp(0.45f, 1.1f, eased);
+                    alpha = Mathf.Lerp(0.22f, 0.62f, eased) * pulse;
+                    break;
+                case TellKind.LitLane:
+                    // Safe corridor: soft mint interior + crisp vertical edge rails.
+                    alpha = Mathf.Lerp(0.12f, 0.28f, eased) * pulse;
+                    break;
+            }
+
+            e.view.transform.position = center;
+            e.view.transform.localScale = new Vector3(Mathf.Max(0.05f, w) * ppu, Mathf.Max(0.05f, h) * ppu, 1f);
+            var c = Colour(e.kind);
+            c.a = alpha;
             e.view.color = c;
+
+            if (e.kind == TellKind.LitLane && e.edgeA != null && e.edgeB != null)
+            {
+                float borderFrac = 2f / Mathf.Max(1f, w * ppu);
+                float edgeOffset = (0.5f - borderFrac * 0.5f) / ppu;
+                e.edgeA.transform.localPosition = new Vector3(-edgeOffset, 0f, 0f);
+                e.edgeA.transform.localScale = new Vector3(borderFrac, 1f, 1f);
+                e.edgeB.transform.localPosition = new Vector3(edgeOffset, 0f, 0f);
+                e.edgeB.transform.localScale = new Vector3(borderFrac, 1f, 1f);
+                var ec = (Color)Palette.Cream;
+                ec.a = Mathf.Lerp(0.35f, 0.85f, eased) * pulse;
+                e.edgeA.color = e.edgeB.color = ec;
+            }
+            else if (e.edgeA != null)
+            {
+                e.edgeA.transform.localPosition = Vector3.zero;
+                e.edgeA.transform.localScale = new Vector3(0.45f, 0.65f, 1f);
+                var ec = (Color)Palette.Cream;
+                ec.a = Mathf.Lerp(0.15f, 0.45f, eased) * pulse;
+                e.edgeA.color = ec;
+            }
         }
     }
 }

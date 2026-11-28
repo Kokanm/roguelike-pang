@@ -2,7 +2,11 @@ using UnityEngine;
 
 namespace Bubblewright
 {
-    public enum Sound { Fire, Pop, Bounce, Hurt, Skid, Turn, Clear, Over }
+    public enum Sound
+    {
+        Fire, Pop, Bounce, Hurt, Skid, Turn, Clear, Over,
+        Clink, BossHit, Stomp, Cough, GrateOpen, GrateShut, PhaseBreak, Charge, Step, Pickup
+    }
 
     /// <summary>
     /// Placeholder sound: tiny chiptune blips synthesised in code at startup, so there are no audio files yet.
@@ -53,6 +57,55 @@ namespace Bubblewright
             clips[(int)Sound.Turn] = Make("Turn", 0.1f, (t, k) => Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(300f, 700f, k) * t) * 0.25f * Mathf.Sin(k * Mathf.PI));
             clips[(int)Sound.Clear] = Arpeggio("Clear", new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.09f, 0.3f);
             clips[(int)Sound.Over] = Arpeggio("Over", new[] { 392f, 329.63f, 261.63f, 196f }, 0.14f, 0.35f);
+
+            // Game-feel and boss sounds (synthesised placeholders: crisp, distinct silhouettes by ear).
+            clips[(int)Sound.Clink] = Make("Clink", 0.075f, (t, k) =>
+            {
+                float env = (1f - k) * (1f - k);
+                return (Mathf.Sin(2f * Mathf.PI * 1920f * t) * 0.55f + Mathf.Sin(2f * Mathf.PI * 2890f * t) * 0.35f) * env * 0.65f;
+            });
+            clips[(int)Sound.BossHit] = Make("BossHit", 0.15f, (t, k) =>
+            {
+                float body = Square(Mathf.Lerp(320f, 95f, k), t) * 0.42f;
+                float thud = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(170f, 55f, k) * t) * 0.55f;
+                float snap = Noise() * 0.45f * Mathf.Clamp01(1f - k * 3.5f);
+                return (body + thud + snap) * (1f - k);
+            });
+            clips[(int)Sound.Stomp] = Make("Stomp", 0.22f, (t, k) =>
+            {
+                float sub = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(115f, 36f, k) * t) * 0.75f;
+                float gravel = Noise() * 0.32f * Mathf.Clamp01(1f - k * 2.4f);
+                return (sub + gravel) * (1f - k * 0.85f);
+            });
+            clips[(int)Sound.Cough] = Make("Cough", 0.14f, (t, k) =>
+            {
+                float puff = Noise() * 0.42f * Mathf.Sin(k * Mathf.PI);
+                float tone = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(210f, 85f, k) * t) * 0.38f * (1f - k);
+                return puff + tone;
+            });
+            clips[(int)Sound.GrateOpen] = Arpeggio("GrateOpen", new[] { 440f, 659.25f, 880f }, 0.045f, 0.28f);
+            clips[(int)Sound.GrateShut] = Make("GrateShut", 0.14f, (t, k) =>
+            {
+                float slam = Square(Mathf.Lerp(260f, 75f, k), t) * 0.38f * (1f - k);
+                float ring = Mathf.Sin(2f * Mathf.PI * 980f * t) * 0.25f * (1f - k) * (1f - k);
+                return slam + ring;
+            });
+            clips[(int)Sound.PhaseBreak] = Make("PhaseBreak", 0.36f, (t, k) =>
+            {
+                float boom = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(140f, 34f, k) * t) * 0.65f;
+                float crunch = Square(Mathf.Lerp(420f, 80f, k), t) * 0.28f * (Mathf.FloorToInt(t * 28f) % 2 == 0 ? 1f : 0.45f);
+                float burst = Noise() * 0.4f * (1f - k);
+                return (boom + crunch + burst) * (1f - k * 0.85f);
+            });
+            clips[(int)Sound.Charge] = Make("Charge", 0.24f, (t, k) =>
+            {
+                float whistle = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(310f, 620f, Ease.OutQuad(k)) * t) * 0.32f;
+                float steam = Noise() * 0.28f * Mathf.Sin(k * Mathf.PI);
+                return (whistle + steam) * (1f - k * 0.5f);
+            });
+            clips[(int)Sound.Step] = Make("Step", 0.045f, (t, k) =>
+                (Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(135f, 65f, k) * t) * 0.45f + Noise() * 0.15f * (1f - k)) * (1f - k));
+            clips[(int)Sound.Pickup] = Arpeggio("Pickup", new[] { 659.25f, 987.77f }, 0.055f, 0.28f);
         }
 
         /// <summary>Plays a sound. Pitch shifts it (smaller bubbles pop higher), volume scales it.</summary>

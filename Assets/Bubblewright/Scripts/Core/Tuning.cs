@@ -110,6 +110,25 @@ namespace Bubblewright
         public float popSwell = 1.15f;
         public float shakeTime = 0.15f;
         public int shakePixels = 3;
+        [Tooltip("Trauma lost per real second on camera shake (shake output = trauma^2 * maxShakePixels).")]
+        public float shakeDecay = 1.8f;
+        [Tooltip("Maximum camera shake offset in art pixels at full trauma (1.0).")]
+        public float maxShakePixels = 6f;
+        [Tooltip("Trauma added by small, medium and large feedback tiers.")]
+        public float smallTrauma = 0.16f;
+        public float mediumTrauma = 0.42f;
+        public float largeTrauma = 0.78f;
+        [Tooltip("Hit-stop seconds when a boss phase breaks or the boss takes the final blow.")]
+        public float bossPhaseBreakHitStop = 0.10f;
+        public float bossDefeatHitStop = 0.12f;
+        [Tooltip("Camera trauma added for boss feedback events.")]
+        public float bossHitTrauma = 0.36f;
+        public float bossClinkTrauma = 0.12f;
+        public float bossPhaseTrauma = 0.75f;
+        public float bossDeathTrauma = 0.95f;
+        [Tooltip("Seconds the boss HP bar damage trail holds before easing down, and how fast (segments/s) it drains.")]
+        public float bossBarTrailDelay = 0.18f;
+        public float bossBarTrailSpeed = 1.4f;
         public float lastPopSlowMo = 0.4f;
         public float introTime = 0.9f;
         public float turnTime = 0.2f;

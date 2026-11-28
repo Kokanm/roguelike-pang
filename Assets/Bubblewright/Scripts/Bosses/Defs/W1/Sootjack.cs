@@ -114,9 +114,12 @@ namespace Bubblewright
         public override void BuildParts(Boss boss, bool hard)
         {
             SetPose(boss, WalkPose, 1);
+            boss.Visual = new SootjackRig(boss);
             for (int i = 0; i < PotX.Length; i++)
                 boss.SetMarker("pot" + i, SootjackArt.Pot(boss.Theme), new Vector2(PotX[i], 0f), true);
         }
+
+        static SootjackRig Rig(Boss boss) => boss.Visual as SootjackRig;
 
         /// <summary>It bursts out from behind the roof at the top right and lands, centred, with a stomp (the first thing phase 1 does).</summary>
         public override Vector2? EntrancePosition(Boss boss, float k)
@@ -126,6 +129,7 @@ namespace Bubblewright
             boss.Hidden = k < hiddenUntil;
             boss.Pose = WalkPose;
             float t = Mathf.Clamp01((k - hiddenUntil) / (1f - hiddenUntil));
+            Rig(boss)?.SetAction(SootjackAction.IntroAir, t);
             var start = new Vector2(13f, 18f);
             var control = new Vector2(7f, 20f);
             float u = 1f - t;
@@ -177,16 +181,31 @@ namespace Bubblewright
         static Vector2 PipeTip(Boss boss) =>
             boss.Centre + new Vector2((boss.Flip ? -1f : 1f) * (PipeX + PipeW * 0.5f), StoveTop + PipeH);
 
-        static void CloseGrate(Boss boss)
+        static Vector2 GratePos(Boss boss)
         {
             var grate = boss.Part("grate");
+            return grate != null ? grate.World(boss).center : boss.Centre;
+        }
+
+        static void CloseGrate(Boss boss, bool announce = false)
+        {
+            var grate = boss.Part("grate");
+            bool wasOpen = grate != null && grate.Open;
             if (grate != null) grate.Open = false;
+            if (announce && wasOpen)
+            {
+                boss.PopVisual(new Vector2(1.06f, 0.94f), 0.14f);
+                boss.EmitCue(BossCue.CoreShut, GratePos(boss));
+            }
         }
 
         static void OpenGrate(Boss boss)
         {
             var grate = boss.Part("grate");
             if (grate != null) grate.Open = true;
+            boss.ClearAnticipate();
+            boss.PopVisual(new Vector2(1.08f, 0.92f), 0.18f);
+            boss.EmitCue(BossCue.CoreOpen, GratePos(boss));
         }
 
         // ------------------------------------------------------------------ phase 1: stilt walk
@@ -202,6 +221,8 @@ namespace Bubblewright
             State state = State.Stomp;
             bool told;
             float timer, clock, smoke;
+            float tellElapsed, tellDuration;
+            int lastStepSign;
             int dir = 1;
 
             /// <summary>Coughs since the grate last closed.</summary>
@@ -218,11 +239,15 @@ namespace Bubblewright
                 // The first stop is the landing: it stomps as soon as the intro is over.
                 state = State.Stomp;
                 told = false;
+                tellElapsed = tellDuration = 0f;
+                lastStepSign = 0;
                 Coughs = 0;
                 dir = 1;
                 boss.Hidden = false;
+                boss.ClearAnticipate();
                 SetPose(boss, WalkPose, 1);
                 CloseGrate(boss);
+                Rig(boss)?.SetAction(SootjackAction.Stand);
             }
 
             public override void Tick(Boss boss, float dt, Vector2 target, float speedScale, int bubblesAlive)
@@ -236,24 +261,56 @@ namespace Bubblewright
                 {
                     case State.Stomp:
                         Stand(boss, 0f);
-                        if (told) break;
-                        told = true;
-                        var feet = new Rect(boss.Centre.x - HalfBody, 0f, HalfBody * 2f, 0.8f);
-                        stage.Telegraph(TellKind.DustColumn, feet, T.sootStompTell, () => DoStomp(boss));
+                        if (!told)
+                        {
+                            told = true;
+                            tellElapsed = 0f;
+                            var feet = new Rect(boss.Centre.x - HalfBody, 0f, HalfBody * 2f, 0.8f);
+                            tellDuration = Mathf.Max(0.01f, stage.Telegraph(TellKind.DustColumn, feet, T.sootStompTell, () => DoStomp(boss)));
+                            Rig(boss)?.SetAction(SootjackAction.StompTell, 0f);
+                        }
+                        else
+                        {
+                            tellElapsed += dt * speedScale;
+                            float p = Mathf.Clamp01(tellElapsed / tellDuration);
+                            float u = Ease.InQuad(p);
+                            Rig(boss)?.SetAction(SootjackAction.StompTell, p);
+                            boss.SetAnticipate(
+                                new Vector2(Mathf.Lerp(1f, 0.94f, u), Mathf.Lerp(1f, 1.08f, u)),
+                                new Vector2(0f, Mathf.Lerp(0f, 0.32f, u)));
+                        }
                         break;
                     case State.Cough:
                         Stand(boss, 0f);
-                        if (told) break;
-                        told = true;
-                        var glow = new Rect(PipeTip(boss).x - 0.5f, PipeTip(boss).y - 0.2f, 1f, 1f);
-                        stage.Telegraph(TellKind.EdgeGlow, glow, T.sootCoughTell, () => DoCough(boss));
+                        if (!told)
+                        {
+                            told = true;
+                            tellElapsed = 0f;
+                            var glow = new Rect(PipeTip(boss).x - 0.5f, PipeTip(boss).y - 0.2f, 1f, 1f);
+                            tellDuration = Mathf.Max(0.01f, stage.Telegraph(TellKind.EdgeGlow, glow, T.sootCoughTell, () => DoCough(boss)));
+                            Rig(boss)?.SetAction(SootjackAction.CoughTell, 0f);
+                        }
+                        else
+                        {
+                            tellElapsed += dt * speedScale;
+                            float p = Mathf.Clamp01(tellElapsed / tellDuration);
+                            float u = Ease.InQuad(p);
+                            Rig(boss)?.SetAction(SootjackAction.CoughTell, p);
+                            boss.SetAnticipate(
+                                new Vector2(Mathf.Lerp(1f, 1.07f, u), Mathf.Lerp(1f, 0.93f, u)),
+                                new Vector2(0f, -0.08f * u));
+                        }
                         break;
                     case State.Walk:
+                        boss.ClearAnticipate();
+                        Rig(boss)?.SetAction(SootjackAction.Walk);
                         Move(boss, dt, speedScale);
                         timer -= k;
                         if (timer <= 0f) { state = State.Stomp; told = false; }
                         break;
                     case State.Tiring:
+                        boss.ClearAnticipate();
+                        Rig(boss)?.SetAction(SootjackAction.Tired);
                         // It sags and pants while the shutter slides back.
                         timer -= k;
                         Stand(boss, -0.25f * Mathf.Clamp01(1f - timer / Mathf.Max(0.01f, T.sootTiredTime)));
@@ -265,6 +322,7 @@ namespace Bubblewright
                         timer = T.sootGrateGlow;
                         break;
                     case State.Tired:
+                        Rig(boss)?.SetAction(SootjackAction.Tired);
                         timer -= k;
                         Stand(boss, -0.25f + Mathf.Sin(clock * 9f) * 0.06f);
                         boss.Tilt = Mathf.Sin(clock * 9f) * 1.5f;
@@ -278,6 +336,7 @@ namespace Bubblewright
                 CloseGrate(boss);
                 boss.Opening = false;
                 boss.Tilt = 0f;
+                boss.ClearAnticipate();
             }
 
             /// <summary>Rocks from side to side while it stands, and puffs smoke from its pipe.</summary>
@@ -286,8 +345,12 @@ namespace Bubblewright
                 if (state == State.Stomp || state == State.Cough) boss.Tilt = Mathf.Sin(clock * 3f) * 3f;
                 smoke -= dt;
                 if (smoke > 0f) return;
-                smoke = T.sootSmokeEvery;
+                float interval = state == State.Tiring || state == State.Tired || state == State.Cough
+                    ? T.sootSmokeEvery * 0.45f
+                    : T.sootSmokeEvery;
+                smoke = interval;
                 boss.Stage.Puff(PipeTip(boss));
+                Rig(boss)?.TriggerPuff();
             }
 
             void Stand(Boss boss, float sag) => boss.SetPosition(boss.Centre.x, HalfHeight + sag);
@@ -301,6 +364,13 @@ namespace Bubblewright
                 else if (x < -limit) { x = -limit; dir = 1; }
                 // A stride: it bobs on each step and leans into the walk.
                 float step = Mathf.Sin(clock * 6f);
+                int sign = step >= 0f ? 1 : -1;
+                if (lastStepSign != 0 && sign != lastStepSign)
+                {
+                    boss.PopVisual(new Vector2(1.04f, 0.96f), 0.10f);
+                    boss.EmitCue(BossCue.Step, new Vector2(x + sign * FootX, 0f));
+                }
+                lastStepSign = sign;
                 boss.SetPosition(x, HalfHeight + Mathf.Abs(step) * 0.18f);
                 boss.Tilt = -dir * 3f + step * 2f;
             }
@@ -309,6 +379,9 @@ namespace Bubblewright
             void DoStomp(Boss boss)
             {
                 Stomps++;
+                boss.ClearAnticipate();
+                boss.PopVisual(new Vector2(1.22f, 0.80f), 0.24f);
+                Rig(boss)?.TriggerStomp();
                 var stage = boss.Stage;
                 float x = boss.Centre.x;
                 var waves = new List<Launch>();
@@ -336,16 +409,21 @@ namespace Bubblewright
             /// </summary>
             void DoCough(Boss boss)
             {
+                boss.ClearAnticipate();
+                boss.PopVisual(new Vector2(0.92f, 1.11f), 0.18f);
+                Rig(boss)?.TriggerCough();
                 var stage = boss.Stage;
                 var from = PipeTip(boss);
                 var wick = stage.WickBox;
                 var aim = Under(boss, wick) ? from + new Vector2(dir * 6f, 5f) : wick.center;
                 stage.Fire(Patterns.Fan(from, aim, T.bulletSpeed, T.sootCoughBullets, T.sootCoughSpread));
                 stage.Puff(from);
+                boss.EmitCue(BossCue.Cough, from);
                 Coughs++;
                 if (Coughs >= Needed(boss))
                 {
                     boss.Opening = true;
+                    boss.EmitCue(BossCue.Tiring, from);
                     state = State.Tiring;
                     timer = T.sootTiredTime;
                 }
@@ -358,7 +436,7 @@ namespace Bubblewright
 
             void EndTired(Boss boss)
             {
-                CloseGrate(boss);
+                CloseGrate(boss, announce: true);
                 boss.Opening = false;
                 boss.Tilt = 0f;
                 Coughs = 0;
@@ -377,6 +455,7 @@ namespace Bubblewright
             State state;
             bool told;
             float timer, life, smoke;
+            float tellElapsed, tellDuration;
             int target;
             PerchSpot current;
             Vector2 from, to;
@@ -393,12 +472,15 @@ namespace Bubblewright
             {
                 state = State.HopTell;
                 told = false;
+                tellElapsed = tellDuration = 0f;
                 target = 0;
                 current = null;
                 PerchIndex = -1;
                 boss.Hidden = false;
+                boss.ClearAnticipate();
                 SetPose(boss, WalkPose, 1);
                 CloseGrate(boss);
+                Rig(boss)?.SetAction(SootjackAction.Stand);
             }
 
             public override void Tick(Boss boss, float dt, Vector2 targetPoint, float speedScale, int bubblesAlive)
@@ -409,40 +491,64 @@ namespace Bubblewright
                 life += dt;
                 if (state != State.Hop) boss.Tilt = state == State.Window ? Mathf.Sin(life * 9f) * 1.5f : Mathf.Sin(life * 3f) * 2.5f;
                 smoke -= dt;
-                if (smoke <= 0f && !boss.Hidden) { smoke = T.sootSmokeEvery; stage.Puff(PipeTip(boss)); }
+                if (smoke <= 0f && !boss.Hidden)
+                {
+                    smoke = state == State.Tiring || state == State.Window ? T.sootSmokeEvery * 0.45f : T.sootSmokeEvery;
+                    stage.Puff(PipeTip(boss));
+                    Rig(boss)?.TriggerPuff();
+                }
                 switch (state)
                 {
                     case State.HopTell:
-                        if (told) break;
-                        told = true;
-                        var perch = Perches[target];
-                        float surface = stage.Map.FloorBelow(perch.legX, 20f);
-                        var shadow = new Rect(perch.legX - 1.2f, surface, 2.4f, 0.4f);
-                        stage.Telegraph(TellKind.RedShadow, shadow, T.sootHopTell, () => StartHop(boss));
+                        if (!told)
+                        {
+                            told = true;
+                            tellElapsed = 0f;
+                            var perch = Perches[target];
+                            float surface = stage.Map.FloorBelow(perch.legX, 20f);
+                            var shadow = new Rect(perch.legX - 1.2f, surface, 2.4f, 0.4f);
+                            tellDuration = Mathf.Max(0.01f, stage.Telegraph(TellKind.RedShadow, shadow, T.sootHopTell, () => StartHop(boss)));
+                            Rig(boss)?.SetAction(SootjackAction.HopTell, 0f);
+                        }
+                        else
+                        {
+                            tellElapsed += dt * speedScale;
+                            float p = Mathf.Clamp01(tellElapsed / tellDuration);
+                            float u = Ease.InQuad(p);
+                            Rig(boss)?.SetAction(SootjackAction.HopTell, p);
+                            boss.SetAnticipate(
+                                new Vector2(Mathf.Lerp(1f, 1.11f, u), Mathf.Lerp(1f, 0.88f, u)),
+                                new Vector2(0f, -0.18f * u));
+                        }
                         break;
                     case State.Hop:
                         flight += dt * speedScale / Mathf.Max(0.1f, T.sootHopTime);
                         float e = Mathf.Clamp01(flight);
+                        Rig(boss)?.SetAction(SootjackAction.HopAir, e);
                         var at = Vector2.Lerp(from, to, e) + Vector2.up * (T.sootHopPeak * 4f * e * (1f - e));
                         boss.SetPosition(at.x, at.y);
                         boss.Tilt = (to.x >= from.x ? -1f : 1f) * 8f * (1f - e);
                         if (flight >= 1f) Land(boss);
                         break;
                     case State.Settle:
+                        Rig(boss)?.SetAction(SootjackAction.Perch);
                         timer -= clock;
                         if (timer <= 0f) { state = State.LaneTell; told = false; }
                         break;
                     case State.LaneTell:
+                        Rig(boss)?.SetAction(SootjackAction.Perch);
                         if (told) break;
                         told = true;
                         LightLane(boss);
                         break;
                     case State.Falling:
+                        Rig(boss)?.SetAction(SootjackAction.Perch);
                         // A perch where it is not tired yet: only the curtain, then on to the next.
                         timer -= clock;
                         if (timer <= 0f) { state = State.Rest; timer = T.sootPerchRest; }
                         break;
                     case State.Tiring:
+                        Rig(boss)?.SetAction(SootjackAction.Tired);
                         timer -= clock;
                         if (timer > 0f) break;
                         boss.Opening = false;
@@ -452,15 +558,17 @@ namespace Bubblewright
                         timer = T.sootPerchOpen;
                         break;
                     case State.Window:
+                        Rig(boss)?.SetAction(SootjackAction.Tired);
                         timer -= clock;
                         if (timer <= 0f || boss.CoreHits >= T.sootHitsPerOpening)
                         {
-                            CloseGrate(boss);
+                            CloseGrate(boss, announce: true);
                             state = State.Rest;
                             timer = T.sootPerchRest;
                         }
                         break;
                     case State.Rest:
+                        Rig(boss)?.SetAction(SootjackAction.Perch);
                         timer -= clock;
                         if (timer <= 0f) { state = State.HopTell; told = false; }
                         break;
@@ -472,6 +580,7 @@ namespace Bubblewright
                 CloseGrate(boss);
                 boss.Opening = false;
                 boss.Tilt = 0f;
+                boss.ClearAnticipate();
             }
 
             /// <summary>True when this perch is one where it is tired and opens: every sootPerchesToTire-th landing.</summary>
@@ -480,6 +589,7 @@ namespace Bubblewright
             void StartHop(Boss boss)
             {
                 var stage = boss.Stage;
+                boss.ClearAnticipate();
                 if (current != null)
                 {
                     Leaves++;
@@ -492,6 +602,9 @@ namespace Bubblewright
                 to = perch.Centre(surface);
                 SetPose(boss, PerchPose, perch.dir);
                 CloseGrate(boss);
+                boss.PopVisual(new Vector2(0.85f, 1.19f), 0.22f);
+                boss.EmitCue(BossCue.HopLaunch, from + Vector2.down * (HalfHeight * 0.55f));
+                Rig(boss)?.SetAction(SootjackAction.HopAir, 0f);
                 flight = 0f;
                 state = State.Hop;
             }
@@ -500,11 +613,13 @@ namespace Bubblewright
             {
                 var perch = Perches[target];
                 boss.SetPosition(to.x, to.y);
+                boss.PopVisual(new Vector2(1.20f, 0.82f), 0.22f);
+                Rig(boss)?.SetAction(SootjackAction.Perch);
                 Landings++;
                 PerchIndex = target;
                 current = perch;
                 target = (target + 1) % Perches.Length;
-                boss.Stage.Impact(new Vector2(perch.legX, to.y + BellyLocalY - LegH), 0.5f);
+                boss.Stage.Impact(new Vector2(perch.legX, to.y + BellyLocalY - LegH), 0.55f);
                 state = State.Settle;
                 timer = T.sootPerchSettle;
             }
@@ -523,9 +638,12 @@ namespace Bubblewright
                 stage.Telegraph(TellKind.LitLane, lane, T.bossCurtainTell, () =>
                 {
                     stage.Fire(Curtain(boss.Centre.y, laneCol, cols));
+                    boss.PopVisual(new Vector2(1.04f, 0.96f), 0.14f);
+                    boss.EmitCue(BossCue.CurtainDrop, boss.Centre);
                     if (TiredHere)
                     {
                         boss.Opening = true;
+                        boss.EmitCue(BossCue.Tiring, PipeTip(boss));
                         state = State.Tiring;
                         timer = T.sootTiredTime;
                     }
@@ -567,7 +685,7 @@ namespace Bubblewright
 
             State state;
             bool told, nextIsPop = true;
-            float timer;
+            float timer, puffClock, sparkClock;
             int ringCount, chargeSide = 1, moveDir;
             float life;
 
@@ -588,6 +706,8 @@ namespace Bubblewright
                 Puffed.Clear();
                 Emerged = -1;
                 RealPot = -1;
+                puffClock = sparkClock = 0f;
+                boss.ClearAnticipate();
                 SetPose(boss, WalkPose, 1);
                 CloseGrate(boss);
                 GoUnder(boss);
@@ -608,11 +728,22 @@ namespace Bubblewright
                         told = false;
                         break;
                     case State.Puff:
-                        if (told) break;
-                        told = true;
-                        StartPuff(boss);
+                        if (!told)
+                        {
+                            told = true;
+                            puffClock = 0f;
+                            StartPuff(boss);
+                        }
+                        puffClock -= dt;
+                        if (puffClock <= 0f)
+                        {
+                            puffClock = 0.18f;
+                            foreach (int pot in Puffed)
+                                boss.EmitCue(BossCue.PotPuff, new Vector2(PotX[pot], 0.55f));
+                        }
                         break;
                     case State.Hover:
+                        Rig(boss)?.SetAction(SootjackAction.Hover);
                         life += dt;
                         boss.SetPosition(PotX[Emerged], T.sootHoverFeet + HalfHeight + Mathf.Sin(life * 5f) * 0.1f);
                         boss.Tilt = Mathf.Sin(life * 9f) * 1.5f;
@@ -620,7 +751,8 @@ namespace Bubblewright
                         if (timer <= 0f || boss.CoreHits >= T.sootHitsPerOpening)
                         {
                             boss.Tilt = 0f;
-                            CloseGrate(boss);
+                            CloseGrate(boss, announce: true);
+                            boss.EmitCue(BossCue.Dive, new Vector2(PotX[Emerged], 0.5f));
                             GoUnder(boss);
                             nextIsPop = false;
                         }
@@ -631,6 +763,7 @@ namespace Bubblewright
                         StartChargeTell(boss);
                         break;
                     case State.Charging:
+                        Rig(boss)?.SetAction(SootjackAction.Charge);
                         Charge(boss, dt, speedScale);
                         break;
                 }
@@ -640,6 +773,7 @@ namespace Bubblewright
             {
                 CloseGrate(boss);
                 boss.Tilt = 0f;
+                boss.ClearAnticipate();
                 boss.Hidden = false;
                 Underground = false;
             }
@@ -677,9 +811,12 @@ namespace Bubblewright
                 boss.Hidden = false;
                 SetPose(boss, WalkPose, 1);
                 boss.SetPosition(PotX[pot], T.sootHoverFeet + HalfHeight);
+                Rig(boss)?.SetAction(SootjackAction.Hover);
                 OpenGrate(boss);
+                boss.PopVisual(new Vector2(0.80f, 1.26f), 0.26f);
                 boss.CoreHits = 0;
                 boss.Stage.Puff(PipeTip(boss));
+                Rig(boss)?.TriggerPuff();
                 Emerged = pot;
 
                 int slots = Mathf.Max(4, T.sootRingSlots);
@@ -688,7 +825,8 @@ namespace Bubblewright
                 ringCount++;
                 int gapStart = slots * 3 / 4 - gap / 2 + turn;
                 stage.Fire(Patterns.RingWithGap(boss.Centre, slots, gapStart, gap, T.bulletSpeed));
-                stage.Impact(new Vector2(PotX[pot], 0f), 0.6f);
+                stage.Impact(new Vector2(PotX[pot], 0f), 0.65f);
+                boss.EmitCue(BossCue.Emerge, new Vector2(PotX[pot], 0.5f));
                 state = State.Hover;
                 timer = T.sootHover;
             }
@@ -700,6 +838,7 @@ namespace Bubblewright
                 float half = Tuning.I.HalfWidth;
                 var edge = chargeSide < 0 ? new Rect(-half, 0f, 1.2f, 4f) : new Rect(half - 1.2f, 0f, 1.2f, 4f);
                 int side = chargeSide;
+                boss.EmitCue(BossCue.ChargeWarn, edge.center);
                 boss.Stage.Telegraph(TellKind.EdgeGlow, edge, T.sootChargeTell, () => StartCharge(boss, side));
             }
 
@@ -714,6 +853,10 @@ namespace Bubblewright
                 boss.Hidden = false;
                 SetPose(boss, ChargePose, moveDir);
                 boss.SetPosition(-moveDir * OffscreenX, T.sootChargeHeight * 0.5f);
+                Rig(boss)?.SetAction(SootjackAction.Charge);
+                boss.PopVisual(new Vector2(1.16f, 0.86f), 0.20f);
+                boss.EmitCue(BossCue.ChargeStart, new Vector2(side < 0 ? -Tuning.I.HalfWidth + 0.5f : Tuning.I.HalfWidth - 0.5f, T.sootChargeHeight * 0.5f));
+                sparkClock = 0f;
                 state = State.Charging;
             }
 
@@ -723,6 +866,12 @@ namespace Bubblewright
                 life += dt;
                 boss.SetPosition(x, T.sootChargeHeight * 0.5f + Mathf.Abs(Mathf.Sin(life * 14f)) * 0.08f);
                 boss.Tilt = -4f; // leans into the charge (mirrored when it runs left)
+                sparkClock -= dt;
+                if (sparkClock <= 0f && Mathf.Abs(x) < Tuning.I.HalfWidth)
+                {
+                    sparkClock = 0.065f;
+                    boss.EmitCue(BossCue.ChargeSpark, new Vector2(x - moveDir * HalfBody * 0.7f, 0.1f));
+                }
                 if (moveDir * x < OffscreenX) return;
                 boss.Tilt = 0f;
                 SetPose(boss, WalkPose, 1);

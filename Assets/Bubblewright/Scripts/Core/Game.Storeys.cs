@@ -78,8 +78,9 @@ namespace Bubblewright
             WickFeet = wick.transform.position;
             WickBox = wick.Hitbox;
             wick.Waving = true;
-            freeze = slowMo = shake = 0f;
-            tileShakeFrames = 0;
+            hitStop.Reset();
+            slowMo = 0f;
+            cameraShake.Reset();
             shotTimer = 0f;
             turnedForCelebration = celebrating = false;
             stormClock = stormBanner = 0f;

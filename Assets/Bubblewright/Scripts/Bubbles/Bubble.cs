@@ -334,18 +334,37 @@ namespace Bubblewright
             if (squashTimer >= 0f)
             {
                 squashTimer += dt;
-                if (squashTimer > 0.1f) squashTimer = -1f;
+                if (squashTimer > 0.14f) squashTimer = -1f;
             }
         }
 
         void ApplyVisual()
         {
-            // Bounce: squash 1.2 x 0.8 on contact for 50 ms, stretch 0.9 x 1.12 leaving the floor.
-            Vector3 s = Vector3.one * grow;
+            // Bounce: smooth rubbery squash on contact (1.22 x 0.78), springy rebound stretch (0.90 x 1.12), eased back to 1 x 1.
+            float visualGrow = grow;
+            if (growTimer >= 0f)
+            {
+                float gk = Mathf.Clamp01(growTimer / Mathf.Max(0.001f, T.childGrowTime));
+                visualGrow = Mathf.LerpUnclamped(T.childStartScale, 1f, Ease.OutBack(gk));
+            }
+            Vector3 s = Vector3.one * visualGrow;
             if (squashTimer >= 0f)
-                s = squashTimer < 0.05f
-                    ? new Vector3(1.2f * grow, 0.8f * grow, 1f)
-                    : new Vector3(0.9f * grow, 1.12f * grow, 1f);
+            {
+                float sx, sy;
+                if (squashTimer < 0.045f)
+                {
+                    float u = Ease.OutQuad(squashTimer / 0.045f);
+                    sx = Mathf.Lerp(1.22f, 0.90f, u);
+                    sy = Mathf.Lerp(0.78f, 1.12f, u);
+                }
+                else
+                {
+                    float u = Ease.OutBack((squashTimer - 0.045f) / 0.095f);
+                    sx = Mathf.LerpUnclamped(0.90f, 1f, u);
+                    sy = Mathf.LerpUnclamped(1.12f, 1f, u);
+                }
+                s = new Vector3(sx * visualGrow, sy * visualGrow, 1f);
+            }
             s.x *= VisualScale.x;
             s.y *= VisualScale.y;
             s.z = 1f;

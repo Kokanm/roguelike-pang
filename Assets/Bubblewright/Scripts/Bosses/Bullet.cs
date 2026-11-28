@@ -11,7 +11,7 @@ namespace Bubblewright
     /// </summary>
     public class Bullet : MonoBehaviour
     {
-        const float SquashTime = 0.05f;
+        const float SquashTime = 0.10f;
 
         /// <summary>Everything that moves a bullet, as plain data, so tests can look ahead without GameObjects.</summary>
         public Flight State;
@@ -116,9 +116,18 @@ namespace Bubblewright
                 Sfx.Play(Sound.Bounce, 1.5f, 0.25f);
             }
             transform.position = State.position;
-            if (squash > 0f) squash -= dt;
-            transform.localScale = squash > 0f ? new Vector3(1.25f, 0.75f, 1f) : baseScale;
-            if (flip) transform.localScale = new Vector3(-baseScale.x, baseScale.y, 1f);
+            if (squash > 0f) squash = Mathf.Max(0f, squash - dt);
+            Vector3 s = baseScale;
+            if (squash > 0f)
+            {
+                float k = Ease.OutBack(1f - squash / SquashTime);
+                s = new Vector3(
+                    baseScale.x * Mathf.LerpUnclamped(1.28f, 1f, k),
+                    baseScale.y * Mathf.LerpUnclamped(0.74f, 1f, k),
+                    1f);
+            }
+            if (flip) s.x = -Mathf.Abs(s.x);
+            transform.localScale = s;
             if (facing) transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(State.velocity.y, State.velocity.x) * Mathf.Rad2Deg);
         }
 

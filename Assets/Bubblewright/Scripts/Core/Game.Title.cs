@@ -42,7 +42,9 @@ namespace Bubblewright
             wick.GapDamageEnabled = true;
             wick.ResetForStage(0f, 0f, T.hearts);
             wick.Waving = true;
-            freeze = slowMo = shake = 0f;
+            hitStop.Reset();
+            slowMo = 0f;
+            cameraShake.Reset();
             shotTimer = 0f;
             turnedForCelebration = celebrating = false;
             stormClock = stormBanner = 0f;
