@@ -242,7 +242,7 @@ namespace Bubblewright
             bool pogo = false, bool steel = false, ClingerMount mount = ClingerMount.Ceiling, bool patient = false)
         {
             // The velocity is given at creation so a kind's OnSpawn can read the direction.
-            var v = new Vector2(dir * T.bubbleSpeedX * T.Kind(kind).speedScale, vy);
+            var v = new Vector2(dir * T.BubbleSpeedX(kind, tier), vy);
             var b = Bubble.Create(bubbleRoot, kind, tier, pos, v, child, ceramic, pogo, steel, mount, patient);
             bubbles.Add(b);
             return b;
@@ -279,7 +279,7 @@ namespace Bubblewright
                 return;
             }
 
-            float dt = Mathf.Min(Time.deltaTime, 1f / 30f);
+            float dt = Mathf.Min(Time.deltaTime, 1f / 30f) * DebugTimeScale.Scale(debug.slowMoStep);
 
             if (freeze > 0f) // hit-stop
             {

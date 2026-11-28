@@ -67,7 +67,7 @@ namespace Bubblewright
                     Bubbles[k, tier] = BuildBubble((BubbleKind)k, t.Kind((BubbleKind)k).color, d);
                 var disc = new PixelCanvas(d, d);
                 disc.Circle(d * 0.5f, d * 0.5f, d * 0.5f, Palette.Cream);
-                BubbleFlash[tier] = disc.ToSprite($"BubbleFlash_{d}px", new Vector2(d * 0.5f, d * 0.5f), ppu);
+                BubbleFlash[tier] = disc.ToSprite($"BubbleFlash_{d}px", new Vector2(d * 0.5f, d * 0.5f + SinkPx(d)), ppu);
                 PopRings[tier] = BuildRing(Mathf.RoundToInt(d * 1.35f));
             }
 
@@ -128,6 +128,10 @@ namespace Bubblewright
             public Sprite Back, Front, BackFlash, FrontFlash, Hand, Launcher, LauncherFlash;
             /// <summary>Back view pressed against a wall on his right (flip for the left): one hand and one boot on the wall.</summary>
             public Sprite Cling, ClingFlash;
+            /// <summary>Back view on a ladder, two alternating hand-over-hand frames (A: left hand and right boot up, B: the reverse).</summary>
+            public Sprite ClimbA, ClimbB, ClimbAFlash, ClimbBFlash;
+            /// <summary>Back view sliding down a ladder: both hands up on the rails, both boots pressed to them.</summary>
+            public Sprite Slide, SlideFlash;
             /// <summary>Flat Palette.Dusk shape of the front view, for locked cards.</summary>
             public Sprite FrontLocked;
         }
@@ -153,6 +157,9 @@ namespace Bubblewright
             set.Hand = BuildHand(c.body);
             set.Cling = BuildWickCling(c.body, c.bodyDark, c.bodyLine, out Sprite clingFlash);
             set.ClingFlash = clingFlash;
+            set.ClimbA = BuildWickClimb(false, c.body, c.bodyDark, c.bodyLine, out set.ClimbAFlash);
+            set.ClimbB = BuildWickClimb(true, c.body, c.bodyDark, c.bodyLine, out set.ClimbBFlash);
+            set.Slide = BuildWickSlide(c.body, c.bodyDark, c.bodyLine, out set.SlideFlash);
             characterSprites[c.id] = set;
             return set;
         }
@@ -197,6 +204,69 @@ namespace Bubblewright
             flash = c.Silhouette(Palette.Cream).ToSprite(name + "_Flash", pivot, ppu);
             locked = c.Silhouette(Palette.Dusk).ToSprite(name + "_Locked", pivot, ppu);
             return c.ToSprite(name, pivot, ppu);
+        }
+
+        /// <summary>
+        /// Ladder climb, back view. Same 23 x 30 canvas and feet pivot as the standing back view; the right arm and the
+        /// launcher stay put, the free left hand alternates reaching up and down and the boots alternate with it.
+        /// </summary>
+        Sprite BuildWickClimb(bool phaseB, Color32 body, Color32 bodyDark, Color32 bodyLine, out Sprite flash)
+        {
+            var c = new PixelCanvas(23, 30);
+            c.Ellipse(11.5f, 11f, 8.5f, 8f, body);
+            c.EllipseOnFilled(11.5f, 2.5f, 10f, 3.5f, bodyDark);
+            c.RectOnFilled(3, 8, 17, 1, bodyLine);
+            // Boots: the raised one is lifted 2 px (the previous step), the other is planted on the rung.
+            int leftBoot = phaseB ? 1 : 3, rightBoot = phaseB ? 3 : 1;
+            c.Rect(6, leftBoot, 5, 3, Palette.Ink);
+            c.Rect(12, rightBoot, 5, 3, Palette.Ink);
+            c.Rect(7, leftBoot + 2, 3, 1, Palette.Deep);
+            c.Rect(13, rightBoot + 2, 3, 1, Palette.Deep);
+            c.Ellipse(11.5f, 19.5f, 6.5f, 5.5f, body);
+            c.Ellipse(11.5f, 24f, 2f, 2.2f, body);
+            c.RectOnFilled(6, 14, 12, 1, bodyDark);
+            c.Rect(11, 26, 1, 2, Palette.Ink);
+            c.RectOnFilled(11, 15, 1, 9, bodyLine); // hood seam
+            // Free left hand on a rung: high in A, low in B.
+            int handY = phaseB ? 12 : 20;
+            c.Rect(2, handY - 2, 2, 2, bodyDark);
+            c.Rect(1, handY, 3, 3, body);
+            c.Outline(Palette.Ink);
+            string name = phaseB ? "Wick_ClimbB" : "Wick_ClimbA";
+            var pivot = new Vector2(11.5f, 0f);
+            flash = c.Silhouette(Palette.Cream).ToSprite(name + "_Flash", pivot, ppu);
+            return c.ToSprite(name, pivot, ppu);
+        }
+
+        /// <summary>
+        /// Ladder slide, back view. Same 23 x 30 canvas and feet pivot as the standing back view; both arms reach up and
+        /// grip the rails and the boots splay out onto them, so he drops without moving his limbs.
+        /// </summary>
+        Sprite BuildWickSlide(Color32 body, Color32 bodyDark, Color32 bodyLine, out Sprite flash)
+        {
+            var c = new PixelCanvas(23, 30);
+            c.Ellipse(11.5f, 11f, 8.5f, 8f, body);
+            c.EllipseOnFilled(11.5f, 2.5f, 10f, 3.5f, bodyDark);
+            c.RectOnFilled(3, 8, 17, 1, bodyLine);
+            // Boots splayed onto the rails, planted at the same height.
+            c.Rect(4, 1, 5, 3, Palette.Ink);
+            c.Rect(14, 1, 5, 3, Palette.Ink);
+            c.Rect(5, 3, 3, 1, Palette.Deep);
+            c.Rect(15, 3, 3, 1, Palette.Deep);
+            c.Ellipse(11.5f, 19.5f, 6.5f, 5.5f, body);
+            c.Ellipse(11.5f, 24f, 2f, 2.2f, body);
+            c.RectOnFilled(6, 14, 12, 1, bodyDark);
+            c.Rect(11, 26, 1, 2, Palette.Ink);
+            c.RectOnFilled(11, 15, 1, 9, bodyLine); // hood seam
+            // Both hands gripping the rails above his head, dark sleeves down to the shoulders.
+            c.Rect(2, 18, 2, 3, bodyDark);
+            c.Rect(1, 21, 3, 3, body);
+            c.Rect(19, 18, 2, 3, bodyDark);
+            c.Rect(19, 21, 3, 3, body);
+            c.Outline(Palette.Ink);
+            var pivot = new Vector2(11.5f, 0f);
+            flash = c.Silhouette(Palette.Cream).ToSprite("Wick_Slide_Flash", pivot, ppu);
+            return c.ToSprite("Wick_Slide", pivot, ppu);
         }
 
         /// <summary>Column of the cling sprite's outline on the wall side: the wall surface sits just right of it.</summary>
@@ -378,6 +448,13 @@ namespace Bubblewright
             return c.ToSprite("Flame", new Vector2(4.5f, 1f), ppu);
         }
 
+        /// <summary>
+        /// Pixels a round sprite is drawn below its collision circle. The ink outline of a disc is only a few pixels wide at
+        /// its lowest point, so a body sitting exactly on the circle reads as floating. Only the picture moves: the hit
+        /// circle, Position and every contact are unchanged.
+        /// </summary>
+        public static int SinkPx(int diameterPx) => diameterPx < 4 ? 0 : Mathf.Max(1, Mathf.RoundToInt(diameterPx * Tuning.I.bubbleSinkFraction));
+
         // ---------------------------------------------------------------- Bubbles (no eyes: colour + centre mark)
 
         Sprite[,,] ceramicBubbles; // [kind, tier, 0 whole / 1 cracked], built on first use
@@ -487,7 +564,7 @@ namespace Bubblewright
                     }
                     c.Set(x, y, body);
                 }
-            return c.ToSprite($"Bubble_Ghost_{d}px_faded{(strong ? "_strong" : "")}", new Vector2(cx, cy), ppu);
+            return c.ToSprite($"Bubble_Ghost_{d}px_faded{(strong ? "_strong" : "")}", new Vector2(cx, cy + SinkPx(d)), ppu);
         }
 
         static Color32 Alpha(Color32 c, float a) => new Color32(c.r, c.g, c.b, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
@@ -626,7 +703,7 @@ namespace Bubblewright
             }
             c.Outline(Palette.Ink);
             string markSuffix = markDx < 0 || markDy < 0 ? "_mark" + markDx + markDy : "";
-            return c.ToSprite($"Bubble_{kind}_{d}px{(ceramic ? (cracked ? "_cracked" : "_ceramic") : "")}{markSuffix}", new Vector2(cx, cy), ppu);
+            return c.ToSprite($"Bubble_{kind}_{d}px{(ceramic ? (cracked ? "_cracked" : "_ceramic") : "")}{markSuffix}", new Vector2(cx, cy + SinkPx(d)), ppu);
         }
 
         // ---------------------------------------------------------------- Rolling balloons (no face: pearl + crossing bands)
@@ -699,7 +776,7 @@ namespace Bubblewright
             if (look == 2) AddCracks(c, cx, cy, r, Palette.Shade(Palette.PearlShade, 0.6f));
             c.Set(Mathf.FloorToInt(cx - r * 0.5f), Mathf.FloorToInt(cy + r * 0.5f), steel ? Palette.SteelLight : Palette.Cream);
             c.Outline(Palette.Ink);
-            return c.ToSprite($"Roller_{d}px_{frame}_{look}", new Vector2(cx, cy), ppu);
+            return c.ToSprite($"Roller_{d}px_{frame}_{look}", new Vector2(cx, cy + SinkPx(d)), ppu);
         }
 
         /// <summary>A 1 px lilac ring just inside the edge: the glaze line that tells ceramic from an ordinary ball.</summary>
@@ -746,7 +823,7 @@ namespace Bubblewright
                     if (Mathf.FloorToInt((a + Mathf.PI) / (Mathf.PI * 2f) * 16f) % 2 == 0)
                         c.Set(x, y, Palette.Cream);
                 }
-            return c.ToSprite($"PopRing_{d}px", new Vector2(cx, cy), ppu);
+            return c.ToSprite($"PopRing_{d}px", new Vector2(cx, cy + SinkPx(d)), ppu);
         }
 
         // ---------------------------------------------------------------- Harpoon: barbed steel tip + 1 px twisted cable

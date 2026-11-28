@@ -24,6 +24,7 @@ Rules for all art: 480 x 270 game pixels, 15 px per tile, 1 px ink outline (`1A1
 - Ladder: two 1 px rails `9AA4BC` at x = 3 and x = 11, 1 px rungs `DCE2EE` every 4 px. Steel in every world.
 - Breakable block: no cap, `breakFill` with a lighter top row, brick joints in `tileShade`, `tileLine` outline. Cracked state: jagged 1 px ink line top to bottom. Heart drop: the flame sprite in a 1 px mint ring.
 - Spikes: hidden = five 1 px ink holes; warning = five 2 px steel tips; raised = five 7 px tall, 3 px wide steel triangles (`9AA4BC`, left edge `DCE2EE`), ink outline. In Lava tint steel 25% toward `far`.
+- Platform side edges: on every open side of a solid tile (left, right, underside) a 1 px `tileCap` rim sits just inside the `tileLine` outline, so a platform reads as a slab against any backdrop (Rooftops tile fill equals its sky). `tileCap` must keep contrast 2.9 against skyTop, skyBottom, far and near (`ThemeTests`). Breakable blocks keep their own brick look.
 - Gap in the ground: darker pit in the ground strip with a 1 px lit edge (`tileShade`) on each side.
 
 ## Per-world scenery and tile detail
@@ -39,7 +40,7 @@ Rules for all art: 480 x 270 game pixels, 15 px per tile, 1 px ink outline (`1A1
 
 Arched frame in the next world's `tileCap` with `tileFill` stone and `tileShade` joints, ink outline, opening in `skyTop`. Calm door: small cream lantern above the arch. Hard door: 9 x 8 px lemon warning triangle with an ink exclamation mark above the arch, and three small steel spikes along the top of the frame. Two doors at x = -7 and x = +7 on the boss stage itself, standing behind the tiles through the fight.
 
-Shut doors (added 2026-11-18): the opening is filled by two plank leaves in `tileShade`, every third column and the inner edge in `tileShade` at 70%, a 1 px steel ring one pixel in from each inner edge at hand height. The leaves slide apart into the frame over 5 frames (`DoorArt.OpenFrames`, `Tuning.doorOpenTime`). During a boss fight both road doors are shut and carry no mark; when the boss falls the lantern and the warning appear and the doors open. The exit door of an ordinary stage is the calm door (lantern) in the current world's stone; it appears shut on the right-most spot Wick can reach on his storey when the stage is clear, then opens.
+Shut doors (added 2026-11-18): the opening is filled by two plank leaves in `tileShade`, every third column and the inner edge in `tileShade` at 70%, a 1 px steel ring one pixel in from each inner edge at hand height. The leaves slide apart into the frame over 5 frames (`DoorArt.OpenFrames`), slowly (`Tuning.doorOpenTime`, 2.4 s), after the door has faded in from its dim fight look (`doorFadeInTime`, `doorFightAlpha`, `doorFightShade`); `Game.DoorCreak` fires on each step so a creak sound can be plugged in (`DoorAnim` in `DoorArt.cs` holds the timing). During a boss fight both road doors are shut and carry no mark; when the boss falls the lantern and the warning appear and the doors open. The exit door of an ordinary stage is the calm door (lantern) in the current world's stone; it appears shut on the right-most spot Wick can reach on his storey when the stage is clear, then opens.
 
 ## Characters (step 16), 23 x 30 px, same hitbox for all
 

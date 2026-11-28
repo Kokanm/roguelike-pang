@@ -335,6 +335,7 @@ namespace Bubblewright
                 DebugControl.Button("BOUNCY", U(60)),
                 DebugControl.Button("BALLOON", U(70)),
                 DebugControl.Button("SPIKES: OFF", U(90), true),
+                DebugControl.Button("SLOW MO: 0.25X", U(80)),
                 DebugControl.Button("UNLOCK ALL: OFF", U(100)),
                 DebugControl.Button("RESET UNLOCKS", U(100)),
                 DebugControl.Inline("SPAWN XL", U(52), true),

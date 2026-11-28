@@ -591,8 +591,9 @@ namespace Bubblewright
                     {
                         if (plan.map.StoreyOf(spawn.position.y) != storey) continue;
                         int dir = spawn.direction < 0 ? -1 : 1;
-                        float vx = dir * Tuning.I.bubbleSpeedX * Tuning.I.Kind(spawn.kind).speedScale;
-                        bubbles.Add(Bubble.Create(root.transform, spawn.kind, Mathf.Clamp(spawn.tier, 0, Tuning.I.tiers.Length - 1),
+                        int spawnTier = Mathf.Clamp(spawn.tier, 0, Tuning.I.tiers.Length - 1);
+                        float vx = dir * Tuning.I.BubbleSpeedX(spawn.kind, spawnTier);
+                        bubbles.Add(Bubble.Create(root.transform, spawn.kind, spawnTier,
                             spawn.position, new Vector2(vx, 0f), false, spawn.ceramic, spawn.pogo, spawn.steel, spawn.mount, spawn.patient));
                     }
                 var rollers = new List<Roller>();

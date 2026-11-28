@@ -46,6 +46,8 @@ namespace Bubblewright
         [Header("Climbing and falling")]
         [Tooltip("Vertical speed on ladders, in units per second.")]
         public float climbSpeed = 5f;
+        [Tooltip("Downward speed on ladders, in units per second: he slides down the rails instead of climbing, so this is faster than climbSpeed.")]
+        public float ladderSlideSpeed = 8f;
         [Tooltip("Downward acceleration while falling, in units per second squared.")]
         public float fallGravity = 45f;
         [Tooltip("Maximum downward speed while falling, in units per second.")]
@@ -69,15 +71,15 @@ namespace Bubblewright
         public float heartPickupLife = 8f;
 
         [Header("Bubbles")]
-        [Tooltip("Horizontal speed, constant for every tier.")]
+        [Tooltip("Horizontal speed of an XL bubble. Each tier multiplies it by its own speedScale, so smaller bubbles run faster.")]
         public float bubbleSpeedX = 4f;
         [Tooltip("XL, L, M, S. Peak height is the TOP of the bubble above the floor.")]
         public TierSpec[] tiers =
         {
-            new TierSpec { name = "XL", diameter = 3.5f, peakHeight = 13f,  bounceTime = 3.0f, score = 50 },
-            new TierSpec { name = "L",  diameter = 2.5f, peakHeight = 11f,  bounceTime = 2.6f, score = 100 },
-            new TierSpec { name = "M",  diameter = 1.6f, peakHeight = 8.5f, bounceTime = 2.2f, score = 150 },
-            new TierSpec { name = "S",  diameter = 0.9f, peakHeight = 6f,   bounceTime = 1.8f, score = 200 },
+            new TierSpec { name = "XL", diameter = 3.5f, peakHeight = 13f,  bounceTime = 3.0f, speedScale = 1f,     score = 50 },
+            new TierSpec { name = "L",  diameter = 2.5f, peakHeight = 11f,  bounceTime = 2.6f, speedScale = 1.125f, score = 100 },
+            new TierSpec { name = "M",  diameter = 1.6f, peakHeight = 7.5f, bounceTime = 2.0f, speedScale = 1.25f,  score = 150 },
+            new TierSpec { name = "S",  diameter = 0.9f, peakHeight = 4.5f, bounceTime = 1.55f, speedScale = 1.5f,  score = 200 },
         };
         public KindSpec[] kinds =
         {
@@ -96,6 +98,8 @@ namespace Bubblewright
         public float childKickHeight = 2f;
         [Tooltip("Extra kick for the middle child of a Trigloop, so the three separate.")]
         public float trigloopMiddleKick = 1.6f;
+        [Tooltip("How far a round bubble or rolling balloon is drawn below its collision circle, as a fraction of its diameter (at least 1 px), so it visibly touches the floor. Picture only.")]
+        public float bubbleSinkFraction = 0.05f;
         public float childStartScale = 0.7f;
         public float childGrowTime = 0.25f;
 
@@ -186,8 +190,16 @@ namespace Bubblewright
         public float pathInputDelay = 0.35f;
         [Tooltip("Seconds the screen takes to fade to the ground strip colour once Wick goes through a door.")]
         public float pathFadeTime = 0.3f;
-        [Tooltip("Seconds a door takes to slide open once the stage is clear.")]
-        public float doorOpenTime = 0.5f;
+        [Tooltip("Seconds the leaves of a door take to creak open once it has faded in. Wick cannot use the door before it is open.")]
+        public float doorOpenTime = 2.4f;
+        [Tooltip("Seconds a door takes to fade in from its dim fight look once the stage is clear, before it starts to open.")]
+        public float doorFadeInTime = 1.2f;
+        [Tooltip("Opacity of the road doors while the boss fight runs (1 = solid). They stand behind platforms, so they are dimmed.")]
+        [Range(0f, 1f)] public float doorFightAlpha = 0.35f;
+        [Tooltip("Brightness of the road doors while the boss fight runs (1 = unchanged).")]
+        [Range(0f, 1f)] public float doorFightShade = 0.6f;
+        [Tooltip("Wick must hold UP at a door to go through it (units of Input.Climb; the stick or key counts above this).")]
+        [Range(0.1f, 1f)] public float doorEnterClimb = 0.5f;
         [Tooltip("Wick goes through a door when his hitbox overlaps this much of the door's middle, each side of its centre (units).")]
         public float doorEnterHalfWidth = 0.4f;
 
@@ -575,6 +587,13 @@ namespace Bubblewright
         public float WickWallX => HalfWidth - WickBodyHalfPixels * Pixel;
         public const float WickBodyHalfPixels = 11.5f;
 
+        /// <summary>Sideways speed of a bubble of this kind and tier: the base speed times the tier's and the kind's scale.</summary>
+        public float BubbleSpeedX(BubbleKind kind, int tier)
+        {
+            float tierScale = tier >= 0 && tier < tiers.Length && tiers[tier].speedScale > 0f ? tiers[tier].speedScale : 1f;
+            return bubbleSpeedX * tierScale * Kind(kind).speedScale;
+        }
+
         public KindSpec Kind(BubbleKind k)
         {
             foreach (var s in kinds) if (s.kind == k) return s;
@@ -632,6 +651,8 @@ namespace Bubblewright
         public float peakHeight;
         [Tooltip("Seconds from leaving the floor to landing again. Sets this tier's gravity.")]
         public float bounceTime;
+        [Tooltip("Multiplies Bubble Speed X for this tier. Smaller tiers run faster.")]
+        public float speedScale;
         public int score;
     }
 

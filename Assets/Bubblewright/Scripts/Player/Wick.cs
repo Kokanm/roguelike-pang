@@ -19,6 +19,7 @@ namespace Bubblewright
         const float FootSupportTolerance = 0.01f;
         const float ClimbCenterSpeed = 16f;
         const float ClimbBobSeconds = 0.12f;
+        const float ClimbFrameSeconds = 0.18f;
 
         public Mode Mode { get; private set; }
         public float FeetY => transform.position.y;
@@ -99,6 +100,7 @@ namespace Bubblewright
         float fallSpeed;
         int ladderCol, ladderBottomRow, ladderTopRow, ladderMapVersion;
         bool climbMoving;
+        bool climbDown;
         float climbClock;
         float landSquash = -1f;
 
@@ -108,6 +110,10 @@ namespace Bubblewright
         int wallLockDir;
         float crouchAmount, wallDustClock;
         float wallSurfaceX, kickWallX, kickPoseClock;
+        // The wall surface (side and x) of his last wall jump since he last stood on something. Kicking off it again
+        // needs another wall in between, so one wall cannot be climbed forever but two walls still can.
+        int lastKickSide;
+        float lastKickX;
         int kickSide, clingSide;
         float rigOffsetX;
         float jumpRise = -1f, jumpLand = -1f;
@@ -251,13 +257,28 @@ namespace Bubblewright
         void ApplyFlash(bool on)
         {
             var sprites = PlaceholderArt.I.SpritesFor(Character);
-            bodyBack.sprite = on ? sprites.BackFlash : sprites.Back;
+            flashOn = on;
+            ApplyBackSprite(sprites);
             clingBack.sprite = on ? sprites.ClingFlash : sprites.Cling;
             bodyFront.sprite = on ? sprites.FrontFlash : sprites.Front;
             launcherBack.sprite = launcherFront.sprite = on ? heldFlash ?? sprites.LauncherFlash : held ?? sprites.Launcher;
         }
 
         Sprite held, heldFlash;
+        bool flashOn;
+        int climbFrame = -1; // -1 standing view, 0 and 1 the ladder frames, 2 the slide pose
+
+        /// <summary>Back body sprite: the ladder frames while he climbs a moving rung, otherwise the standing view.</summary>
+        void ApplyBackSprite(PlaceholderArt.CharacterSprites sprites)
+        {
+            bodyBack.sprite = climbFrame < 0 ? (flashOn ? sprites.BackFlash : sprites.Back)
+                : climbFrame == 2 ? (flashOn ? sprites.SlideFlash : sprites.Slide)
+                : climbFrame == 0 ? (flashOn ? sprites.ClimbAFlash : sprites.ClimbA)
+                : (flashOn ? sprites.ClimbBFlash : sprites.ClimbB);
+        }
+
+        /// <summary>The ladder frame showing now (0 or 1 climbing, 2 sliding down), or -1 when the standing view is. Public for tests.</summary>
+        public int ClimbFrame => climbFrame;
 
         /// <summary>
         /// Shows a weapon in his raised hand in place of the launcher (null puts the launcher back). Its sprite is pivoted
@@ -312,6 +333,7 @@ namespace Bubblewright
         void ResetAirMoves()
         {
             airJumpsLeft = AirJumps;
+            lastKickSide = 0;
             wallLockClock = 0f;
             wallLockDir = 0;
             WallSide = 0;
@@ -491,10 +513,12 @@ namespace Bubblewright
                 }
 
                 // In the air, which wall (if any) is touching him: it decides wall slides and wall jumps.
-                WallSide = Mode == Mode.Fall && !walkedOff ? FindWall(map, pos) : 0;
+                WallSide = Mode == Mode.Fall && !walkedOff ? FindWall(map, pos, wantMove) : 0;
 
                 // Jump from the ground, or just after walking off an edge. Never from a ladder or during knockback.
                 // In the air a press wall jumps off a touching wall, or else spends a double jump if he has one left.
+                // A kick off the wall he just left is refused, and that press is spent: it must not jump him again
+                // the moment he lands, or one wall could be bounced forever.
                 if (controllable && !Dead && jumpBufferClock > 0f && knockTimer <= 0f)
                 {
                     if (Mode == Mode.Ground && MustCrouch(map, pos.x, pos.y))
@@ -506,13 +530,17 @@ namespace Bubblewright
                         StartJump();
                         walkedOff = false;
                     }
-                    else if (Mode == Mode.Fall && WallSide != 0)
+                    else if (Mode == Mode.Fall && WallSide != 0 && !IsLastKickWall(WallSide))
                     {
                         StartWallJump(WallSide);
                     }
                     else if (Mode == Mode.Fall && !walkedOff && airJumpsLeft > 0)
                     {
                         StartAirJump();
+                    }
+                    else if (Mode == Mode.Fall && WallSide != 0)
+                    {
+                        jumpBufferClock = 0f;
                     }
                 }
                 if (Mode != Mode.Ground) Crouching = false;
@@ -588,6 +616,7 @@ namespace Bubblewright
 
             if (Mode != Mode.Fall)
             {
+                lastKickSide = 0;
                 WallSide = 0;
                 WallSliding = false;
             }
@@ -605,6 +634,12 @@ namespace Bubblewright
             }
         }
 
+        /// <summary>True when this is the very wall surface he last kicked off (nothing else touched since).</summary>
+        bool IsLastKickWall(int side)
+        {
+            return lastKickSide == side && Mathf.Abs(lastKickX - wallSurfaceX) < 0.01f;
+        }
+
         /// <summary>Kick off the wall on side wallSide (-1 left, +1 right): a full jump, pushed away from it.</summary>
         void StartWallJump(int wallSide)
         {
@@ -615,6 +650,8 @@ namespace Bubblewright
             wallLockClock = T.wallJumpLockTime;
             kickSide = wallSide;
             kickWallX = wallSurfaceX;
+            lastKickSide = wallSide;
+            lastKickX = wallSurfaceX;
             kickPoseClock = T.wallKickPoseTime;
             airJumpsLeft = AirJumps; // touching a wall gives the double jump back
             WallSliding = false;
@@ -655,23 +692,56 @@ namespace Bubblewright
 
         /// <summary>
         /// -1 or +1 when the arena wall or the side of a solid block (not a ladder) is within wallGrabDistance of
-        /// his hitbox on that side, 0 otherwise. Never inside a gap.
+        /// his hitbox on that side, 0 otherwise. Never inside a gap. A shaft no wider than his body puts both walls
+        /// in reach at once: the one he just kicked stays his until that push-off ends, then the other wall is the
+        /// one he can kick, so two walls still climb and one wall does not.
         /// </summary>
-        int FindWall(StageMap map, Vector3 pos)
+        int FindWall(StageMap map, Vector3 pos, float wantMove)
         {
             if (pos.y < 0f) return 0;
             float reach = T.wallGrabDistance;
+            bool left = false, right = false;
+            float leftX = 0f, rightX = 0f;
             float wallX = T.WickWallX;
-            if (pos.x <= -wallX + reach) { wallSurfaceX = -T.HalfWidth; return -1; }
-            if (pos.x >= wallX - reach) { wallSurfaceX = T.HalfWidth; return 1; }
+            if (pos.x <= -wallX + reach) { left = true; leftX = -T.HalfWidth; }
+            if (pos.x >= wallX - reach) { right = true; rightX = T.HalfWidth; }
             var box = BodyBox(pos.x, pos.y);
             // Only the middle of his body counts, so a corner brushing a block's top or bottom is not a wall.
             float yMin = box.yMin + box.height * 0.25f, yMax = box.yMax - box.height * 0.25f;
-            int left = SolidColumnBetween(map, box.xMin - reach, box.xMin - 1e-4f, yMin, yMax, -1);
-            if (left >= 0) { wallSurfaceX = StageMap.CellRect(left, 0).xMax; return -1; }
-            int right = SolidColumnBetween(map, box.xMax + 1e-4f, box.xMax + reach, yMin, yMax, 1);
-            if (right >= 0) { wallSurfaceX = StageMap.CellRect(right, 0).xMin; return 1; }
+            if (!left)
+            {
+                int col = SolidColumnBetween(map, box.xMin - reach, box.xMin - 1e-4f, yMin, yMax, -1);
+                if (col >= 0) { left = true; leftX = StageMap.CellRect(col, 0).xMax; }
+            }
+            if (!right)
+            {
+                int col = SolidColumnBetween(map, box.xMax + 1e-4f, box.xMax + reach, yMin, yMax, 1);
+                if (col >= 0) { right = true; rightX = StageMap.CellRect(col, 0).xMin; }
+            }
+
+            if (left && right) return WallInNarrowShaft(leftX, rightX, wantMove);
+            if (left) { wallSurfaceX = leftX; return -1; }
+            if (right) { wallSurfaceX = rightX; return 1; }
             return 0;
+        }
+
+        /// <summary>
+        /// Both walls are within reach, which only happens when the shaft is about as wide as he is. During the
+        /// push-off he is still leaving the wall he kicked. After that, the other wall is the one he can kick.
+        /// </summary>
+        int WallInNarrowShaft(float leftX, float rightX, float wantMove)
+        {
+            if (wallLockClock > 0f && lastKickSide != 0)
+            {
+                wallSurfaceX = lastKickSide < 0 ? leftX : rightX;
+                return lastKickSide;
+            }
+            if (lastKickSide < 0) { wallSurfaceX = rightX; return 1; }
+            if (lastKickSide > 0) { wallSurfaceX = leftX; return -1; }
+            if (wantMove > 0f) { wallSurfaceX = rightX; return 1; }
+            if (wantMove < 0f) { wallSurfaceX = leftX; return -1; }
+            wallSurfaceX = leftX;
+            return -1;
         }
 
         /// <summary>The column nearest to him (searching in direction dir) holding a solid, non-ladder tile in the box, or -1.</summary>
@@ -997,7 +1067,7 @@ namespace Bubblewright
             pos.x = Mathf.MoveTowards(pos.x, centerX, ClimbCenterSpeed * dt);
             VelocityX = 0f;
 
-            float vy = wantClimb * T.climbSpeed;
+            float vy = wantClimb * (wantClimb < 0f ? T.ladderSlideSpeed : T.climbSpeed);
             float prevY = pos.y;
             pos.y += vy * dt;
 
@@ -1034,6 +1104,7 @@ namespace Bubblewright
             }
 
             climbMoving = Mathf.Abs(pos.y - prevY) > 1e-5f;
+            climbDown = wantClimb < 0f;
             ResolveClimbHorizontal(map, ref pos);
         }
 
@@ -1104,6 +1175,13 @@ namespace Bubblewright
 
         Vector2 Feet(int pixelsX) => new Vector2(transform.position.x + pixelsX * Px, FeetY);
 
+        void SetClimbFrame(int frame)
+        {
+            if (frame == climbFrame) return;
+            climbFrame = frame;
+            ApplyBackSprite(PlaceholderArt.I.SpritesFor(Character));
+        }
+
         void Animate(float dt)
         {
             Vector3 scale = Vector3.one;
@@ -1117,27 +1195,40 @@ namespace Bubblewright
                 stepClock = 0f;
                 if (climbMoving)
                 {
-                    climbClock += dt;
-                    offsetY = (Mathf.FloorToInt(climbClock / ClimbBobSeconds) % 2) * Px;
+                    if (climbDown)
+                    {
+                        // Sliding down: hands and boots on the rails, one steady pose, no bob.
+                        SetClimbFrame(2);
+                    }
+                    else
+                    {
+                        climbClock += dt;
+                        offsetY = (Mathf.FloorToInt(climbClock / ClimbBobSeconds) % 2) * Px;
+                        SetClimbFrame(Mathf.FloorToInt(climbClock / ClimbFrameSeconds) % 2);
+                    }
                 }
                 else
                 {
                     climbClock = 0f;
+                    // Stopped mid-ladder: hold whichever frame he is on, standing view until he first moves.
                 }
             }
             else if (Mode == Mode.Fall)
             {
                 stepClock = 0f;
                 climbClock = 0f;
+                SetClimbFrame(-1);
             }
             else if (Mathf.Abs(speed01) > 0.1f)
             {
+                SetClimbFrame(-1);
                 climbClock = 0f;
                 stepClock += dt * 8f;
                 offsetY = (Mathf.FloorToInt(stepClock) % 2) * Px;
             }
             else
             {
+                SetClimbFrame(-1);
                 climbClock = 0f;
                 stepClock = 0f;
                 idleClock += dt;
