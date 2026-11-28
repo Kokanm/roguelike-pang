@@ -124,6 +124,19 @@ namespace Bubblewright
             return snapshot.Count;
         }
 
+        // ------------------------------------------------------------------ the storm clock
+
+        /// <summary>
+        /// A boss gave the clock more time: the clock (seconds elapsed) goes back by seconds, never under 0, and a storm
+        /// that has begun ends again when the clock is back under limit.
+        /// </summary>
+        public static float ExtendClock(float clock, float seconds, float limit, ref bool storm)
+        {
+            clock = Mathf.Max(0f, clock - Mathf.Max(0f, seconds));
+            if (storm && clock < limit) storm = false;
+            return clock;
+        }
+
         // ------------------------------------------------------------------ phases and the bar
 
         /// <summary>What a phase break gives the arena.</summary>
