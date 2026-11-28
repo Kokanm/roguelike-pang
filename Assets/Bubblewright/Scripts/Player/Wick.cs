@@ -258,10 +258,13 @@ namespace Bubblewright
         {
             var sprites = PlaceholderArt.I.SpritesFor(Character);
             flashOn = on;
-            ApplyBackSprite(sprites);
-            clingBack.sprite = on ? sprites.ClingFlash : sprites.Cling;
-            bodyFront.sprite = on ? sprites.FrontFlash : sprites.Front;
-            launcherBack.sprite = launcherFront.sprite = on ? heldFlash ?? sprites.LauncherFlash : held ?? sprites.Launcher;
+            bool starkFlash = on && !FeelSettings.ReduceFlash;
+            Color tint = on && FeelSettings.ReduceFlash ? new Color(1f, 0.72f, 0.65f, 1f) : Color.white;
+            ApplyBackSprite(sprites, starkFlash);
+            clingBack.sprite = starkFlash ? sprites.ClingFlash : sprites.Cling;
+            bodyFront.sprite = starkFlash ? sprites.FrontFlash : sprites.Front;
+            launcherBack.sprite = launcherFront.sprite = starkFlash ? heldFlash ?? sprites.LauncherFlash : held ?? sprites.Launcher;
+            bodyBack.color = clingBack.color = bodyFront.color = launcherBack.color = launcherFront.color = tint;
         }
 
         Sprite held, heldFlash;
@@ -269,12 +272,13 @@ namespace Bubblewright
         int climbFrame = -1; // -1 standing view, 0 and 1 the ladder frames, 2 the slide pose
 
         /// <summary>Back body sprite: the ladder frames while he climbs a moving rung, otherwise the standing view.</summary>
-        void ApplyBackSprite(PlaceholderArt.CharacterSprites sprites)
+        void ApplyBackSprite(PlaceholderArt.CharacterSprites sprites, bool? stark = null)
         {
-            bodyBack.sprite = climbFrame < 0 ? (flashOn ? sprites.BackFlash : sprites.Back)
-                : climbFrame == 2 ? (flashOn ? sprites.SlideFlash : sprites.Slide)
-                : climbFrame == 0 ? (flashOn ? sprites.ClimbAFlash : sprites.ClimbA)
-                : (flashOn ? sprites.ClimbBFlash : sprites.ClimbB);
+            bool useFlash = stark ?? (flashOn && !FeelSettings.ReduceFlash);
+            bodyBack.sprite = climbFrame < 0 ? (useFlash ? sprites.BackFlash : sprites.Back)
+                : climbFrame == 2 ? (useFlash ? sprites.SlideFlash : sprites.Slide)
+                : climbFrame == 0 ? (useFlash ? sprites.ClimbAFlash : sprites.ClimbA)
+                : (useFlash ? sprites.ClimbBFlash : sprites.ClimbB);
         }
 
         /// <summary>The ladder frame showing now (0 or 1 climbing, 2 sliding down), or -1 when the standing view is. Public for tests.</summary>
@@ -1255,27 +1259,27 @@ namespace Bubblewright
                 else if (k < 0.5f) holdSkidLean = true;
                 else scale = Vector3.Scale(scale, Squash(T.skidSettle, (k - 0.5f) * 2f));
             }
-            // Jump: stretch at take-off easing to 1 x 1 at the top, then a short squash on landing.
+            // Jump: stretch at take-off easing to 1 x 1 at the top, then a springy squash on landing.
             if (jumpRise >= 0f)
             {
                 jumpRise += dt;
                 float k = jumpRise / Mathf.Max(0.001f, T.jumpTimeToApex);
                 if (k >= 1f) jumpRise = -1f;
-                else scale = Vector3.Scale(scale, Squash(T.jumpStretch, k));
+                else scale = Vector3.Scale(scale, Squash(T.jumpStretch, EaseOutQuad(k)));
             }
             if (jumpLand >= 0f)
             {
                 jumpLand += dt;
                 float k = jumpLand / Mathf.Max(0.001f, T.jumpLandTime);
                 if (k >= 1f) jumpLand = -1f;
-                else scale = Vector3.Scale(scale, Squash(T.jumpLandSquash, k));
+                else scale = Vector3.Scale(scale, SquashUnclamped(T.jumpLandSquash, EaseOutBack(k)));
             }
             if (landSquash >= 0f)
             {
                 landSquash += dt;
                 float k = landSquash / Mathf.Max(0.001f, T.skidTime);
                 if (k >= 1f) landSquash = -1f;
-                else scale = Vector3.Scale(scale, Squash(T.skidSettle, k));
+                else scale = Vector3.Scale(scale, SquashUnclamped(T.skidSettle, EaseOutBack(k)));
             }
             // Crouch: ease down into a wide, low squash and back up.
             crouchAmount = Mathf.MoveTowards(crouchAmount, Crouching ? 1f : 0f, dt / Mathf.Max(0.001f, T.crouchTime));
@@ -1285,15 +1289,16 @@ namespace Bubblewright
             else if (holdSkidLean) lean = skidDir * T.skidLean;
             else lean = Mathf.MoveTowards(lean, -speed01 * T.runLean, leanRate * dt);
 
-            // Fire: launcher kicks down 2 px, body squashes 1.1 x 0.9
+            // Fire: launcher kicks down 2 px, body squashes 1.1 x 0.9 and eases back smoothly
             float kick = 0f;
             if (fireKick >= 0f)
             {
                 fireKick += dt;
-                if (fireKick < T.fireTime)
+                float fk = fireKick / Mathf.Max(0.001f, T.fireTime);
+                if (fk < 1f)
                 {
-                    scale = Vector3.Scale(scale, new Vector3(T.fireSquash.x, T.fireSquash.y, 1f));
-                    kick = -T.fireKickPixels * Px;
+                    scale = Vector3.Scale(scale, Squash(T.fireSquash, EaseOutQuad(fk)));
+                    kick = -T.fireKickPixels * Px * (1f - EaseOutQuad(fk));
                 }
                 else fireKick = -1f;
             }
@@ -1444,6 +1449,9 @@ namespace Bubblewright
         /// <summary>Scale (x, y) at k = 0, easing to round at k = 1.</summary>
         static Vector3 Squash(Vector2 s, float k) =>
             new Vector3(Mathf.Lerp(s.x, 1f, k), Mathf.Lerp(s.y, 1f, k), 1f);
+
+        static Vector3 SquashUnclamped(Vector2 s, float k) =>
+            new Vector3(Mathf.LerpUnclamped(s.x, 1f, k), Mathf.LerpUnclamped(s.y, 1f, k), 1f);
 
         static float EaseOutQuad(float t) => 1f - (1f - t) * (1f - t);
 

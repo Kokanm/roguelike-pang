@@ -376,7 +376,7 @@ namespace Bubblewright
             var g = active;
             if (g == null) return;
             g.fx.Firework(at, g.T.rocketRadius);
-            g.shake = Mathf.Max(g.shake, g.T.shakeTime * 0.5f);
+            g.AddTrauma(g.T.mediumTrauma * 0.85f);
             Sfx.Play(Sound.Pop, 0.75f, 0.9f); // placeholder burst
         }
 

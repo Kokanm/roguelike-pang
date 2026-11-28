@@ -61,8 +61,9 @@ namespace Bubblewright
         /// <summary>Everything after Wick loses hearts, whatever took them (a hit, spikes, or a gap).</summary>
         void AfterWickHurt()
         {
-            freeze = T.hurtFreeze;
-            shake = T.shakeTime;
+            hitStop.Trigger(T.hurtFreeze);
+            AddFeedback(FeedbackTier.Large);
+            fx.Sparks(wick.Hitbox.center, Palette.Coral, Palette.Cream, 8, Vector2.up, 5.5f, 150f);
             Sfx.Play(Sound.Hurt);
             if (wick.Dead)
             {

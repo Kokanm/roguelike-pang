@@ -33,7 +33,7 @@ namespace Bubblewright
             {
                 fx.Debris(StageMap.CellRect(c, r).center, CurrentTheme.breakFill, CurrentTheme.tileShade, 8);
                 Sfx.Play(Sound.Pop, 0.7f, 0.8f);
-                tileShakeFrames = Mathf.Max(tileShakeFrames, 2);
+                AddTrauma(T.smallTrauma * 1.25f);
             };
             arena.OnTempExpire = (c, r) =>
             {

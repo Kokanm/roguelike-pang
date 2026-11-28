@@ -6,7 +6,6 @@ namespace Bubblewright
     public partial class Game
     {
         readonly List<Pickup> pickups = new List<Pickup>();
-        int tileShakeFrames;
 
         public void HitTile(int c, int r)
         {
@@ -23,7 +22,7 @@ namespace Bubblewright
 
             fx.Debris(centre, CurrentTheme.breakFill, CurrentTheme.tileShade, 8);
             Sfx.Play(Sound.Pop, 0.7f, 0.8f);
-            tileShakeFrames = Mathf.Max(tileShakeFrames, 2);
+            AddTrauma(T.smallTrauma * 1.25f);
 
             if (wick.Hearts < run.MaxHearts && Random.value < T.breakableHeartChance)
                 pickups.Add(Pickup.Create(world, centre));
@@ -78,7 +77,8 @@ namespace Bubblewright
                     run.Hearts = wick.Hearts;
                     SaveGame.UpdateHearts(run.Hearts);
                     fx.Sparkle(pickup.Position, Palette.Mint);
-                    Sfx.Play(Sound.Clear, 1.7f, 0.35f);
+                    fx.Shockwave(pickup.Position, Palette.Mint, 3, 0.35f, 1.1f, 0.22f);
+                    Sfx.Play(Sound.Pickup, 1f, 0.75f);
                 }
                 if (collected || !pickup.Active)
                 {

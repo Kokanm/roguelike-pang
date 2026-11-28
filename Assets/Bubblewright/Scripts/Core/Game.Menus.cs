@@ -31,6 +31,7 @@ namespace Bubblewright
         }
         Rect pauseButtonRect;
         readonly Rect[] pauseRects = new Rect[4];
+        readonly Rect[] feelToggleRects = new Rect[2];
         static readonly string[] PauseItems = { "RESUME", "RESTART RUN", "QUIT TO TITLE", "DEBUG" };
 
         bool CanPause => state == State.Intro || state == State.Play || state == State.Path;
@@ -66,6 +67,21 @@ namespace Bubblewright
                 var gui = new Vector2(tap.x, Screen.height - tap.y);
                 for (int i = 0; i < PauseItems.Length; i++)
                     if (pauseRects[i].Contains(gui)) { Activate(i); return paused; }
+                if (!debugPanel)
+                {
+                    if (feelToggleRects[0].Contains(gui))
+                    {
+                        FeelSettings.StepShakeStrength();
+                        Sfx.Play(Sound.Turn, 1.2f, 0.6f);
+                        return paused;
+                    }
+                    if (feelToggleRects[1].Contains(gui))
+                    {
+                        FeelSettings.ReduceFlash = !FeelSettings.ReduceFlash;
+                        Sfx.Play(Sound.Turn, 1.2f, 0.6f);
+                        return paused;
+                    }
+                }
             }
             if (input.KeyConfirmPressed) Activate(pauseSelected);
             return paused;
@@ -80,6 +96,7 @@ namespace Bubblewright
             debugScroll = Vector2.zero;
             lastMoveDir = input.Move > 0f ? 1 : input.Move < 0f ? -1 : 0;
             for (int i = 0; i < pauseRects.Length; i++) pauseRects[i] = Rect.zero;
+            for (int i = 0; i < feelToggleRects.Length; i++) feelToggleRects[i] = Rect.zero;
             Sfx.Play(Sound.Turn);
         }
 
@@ -172,9 +189,22 @@ namespace Bubblewright
             if (debugPanel) DrawDebugPanel(debugPanelRect, k);
             else
             {
+                DrawFeelToggles(top, k, canHover, mouse);
                 Centered(touchUi ? "Tap the pause button to resume" : "Esc, P or Start to resume    F2: debug", ItemsLayout.PauseHintY(Screen.height, k), 8 * k, UiText.Secondary);
                 DrawPauseItems(k, touchUi);
             }
+        }
+
+        /// <summary>Accessibility toggles (shake strength & reduce flashing) tucked cleanly above the PAUSED title.</summary>
+        void DrawFeelToggles(float pauseTop, int k, bool canHover, Vector2 mouse)
+        {
+            float w = 112 * k, h = 16 * k, gap = 8 * k;
+            float y = pauseTop - 26 * k;
+            float x0 = (Screen.width - (2 * w + gap)) * 0.5f;
+            feelToggleRects[0] = new Rect(x0, y, w, h);
+            feelToggleRects[1] = new Rect(x0 + w + gap, y, w, h);
+            DrawMenuButton(feelToggleRects[0], FeelSettings.ShakeLabel(), canHover && feelToggleRects[0].Contains(mouse), k);
+            DrawMenuButton(feelToggleRects[1], FeelSettings.FlashLabel(), canHover && feelToggleRects[1].Contains(mouse), k);
         }
 
         /// <summary>Same look as the upgrade cards: the whole button glows when lit.</summary>

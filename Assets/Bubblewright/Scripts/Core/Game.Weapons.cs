@@ -141,7 +141,7 @@ namespace Bubblewright
         {
             SyncHeldWeapons();
             if (headBehaviour == null || run.Head == null) return harpoonFree;
-            FillWeaponContext(run.Head, WeaponSlot.Harpoon, input.FirePressed, input.FireHeld);
+            FillWeaponContext(run.Head, WeaponSlot.Harpoon, playFirePressed, input.FireHeld);
             weaponContext.HarpoonFree = harpoonFree;
             return headBehaviour.VolleyReady(weaponContext);
         }
@@ -175,7 +175,7 @@ namespace Bubblewright
             SyncHeldWeapons();
             if (weaponBehaviour != null)
             {
-                FillWeaponContext(run.Weapon, WeaponSlot.Weapon, input.WeaponPressed, input.WeaponHeld);
+                FillWeaponContext(run.Weapon, WeaponSlot.Weapon, playWeaponPressed, input.WeaponHeld);
                 weaponBehaviour.Tick(weaponContext, dt);
             }
             if (headBehaviour != null)
@@ -230,7 +230,8 @@ namespace Bubblewright
                     weaponBanner = crate.Spec.Name.ToUpperInvariant();
                     weaponBannerTime = T.weaponBannerTime;
                     fx.Sparkle(crate.Position + new Vector2(0f, 0.5f), Palette.Mint);
-                    Sfx.Play(Sound.Clear, 1.9f, 0.35f);
+                    fx.Shockwave(crate.Position + new Vector2(0f, 0.5f), Palette.Mint, 3, 0.35f, 1.15f, 0.22f);
+                    Sfx.Play(Sound.Pickup, 1.15f, 0.75f);
                     SyncHeldWeapons();
                 }
                 if (taken || !crate.Active)
