@@ -100,6 +100,7 @@ namespace Bubblewright
         float fallSpeed;
         int ladderCol, ladderBottomRow, ladderTopRow, ladderMapVersion;
         bool climbMoving;
+        bool climbDown;
         float climbClock;
         float landSquash = -1f;
 
@@ -265,17 +266,18 @@ namespace Bubblewright
 
         Sprite held, heldFlash;
         bool flashOn;
-        int climbFrame = -1; // -1 standing view, 0 and 1 the ladder frames
+        int climbFrame = -1; // -1 standing view, 0 and 1 the ladder frames, 2 the slide pose
 
         /// <summary>Back body sprite: the ladder frames while he climbs a moving rung, otherwise the standing view.</summary>
         void ApplyBackSprite(PlaceholderArt.CharacterSprites sprites)
         {
             bodyBack.sprite = climbFrame < 0 ? (flashOn ? sprites.BackFlash : sprites.Back)
+                : climbFrame == 2 ? (flashOn ? sprites.SlideFlash : sprites.Slide)
                 : climbFrame == 0 ? (flashOn ? sprites.ClimbAFlash : sprites.ClimbA)
                 : (flashOn ? sprites.ClimbBFlash : sprites.ClimbB);
         }
 
-        /// <summary>The ladder frame showing now (0 or 1), or -1 when the standing view is. Public for tests.</summary>
+        /// <summary>The ladder frame showing now (0 or 1 climbing, 2 sliding down), or -1 when the standing view is. Public for tests.</summary>
         public int ClimbFrame => climbFrame;
 
         /// <summary>
@@ -1065,7 +1067,7 @@ namespace Bubblewright
             pos.x = Mathf.MoveTowards(pos.x, centerX, ClimbCenterSpeed * dt);
             VelocityX = 0f;
 
-            float vy = wantClimb * T.climbSpeed;
+            float vy = wantClimb * (wantClimb < 0f ? T.ladderSlideSpeed : T.climbSpeed);
             float prevY = pos.y;
             pos.y += vy * dt;
 
@@ -1102,6 +1104,7 @@ namespace Bubblewright
             }
 
             climbMoving = Mathf.Abs(pos.y - prevY) > 1e-5f;
+            climbDown = wantClimb < 0f;
             ResolveClimbHorizontal(map, ref pos);
         }
 
@@ -1192,9 +1195,17 @@ namespace Bubblewright
                 stepClock = 0f;
                 if (climbMoving)
                 {
-                    climbClock += dt;
-                    offsetY = (Mathf.FloorToInt(climbClock / ClimbBobSeconds) % 2) * Px;
-                    SetClimbFrame(Mathf.FloorToInt(climbClock / ClimbFrameSeconds) % 2);
+                    if (climbDown)
+                    {
+                        // Sliding down: hands and boots on the rails, one steady pose, no bob.
+                        SetClimbFrame(2);
+                    }
+                    else
+                    {
+                        climbClock += dt;
+                        offsetY = (Mathf.FloorToInt(climbClock / ClimbBobSeconds) % 2) * Px;
+                        SetClimbFrame(Mathf.FloorToInt(climbClock / ClimbFrameSeconds) % 2);
+                    }
                 }
                 else
                 {

@@ -46,6 +46,8 @@ namespace Bubblewright
         [Header("Climbing and falling")]
         [Tooltip("Vertical speed on ladders, in units per second.")]
         public float climbSpeed = 5f;
+        [Tooltip("Downward speed on ladders, in units per second: he slides down the rails instead of climbing, so this is faster than climbSpeed.")]
+        public float ladderSlideSpeed = 8f;
         [Tooltip("Downward acceleration while falling, in units per second squared.")]
         public float fallGravity = 45f;
         [Tooltip("Maximum downward speed while falling, in units per second.")]

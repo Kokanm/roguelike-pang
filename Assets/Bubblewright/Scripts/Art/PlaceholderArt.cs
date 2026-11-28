@@ -130,6 +130,8 @@ namespace Bubblewright
             public Sprite Cling, ClingFlash;
             /// <summary>Back view on a ladder, two alternating hand-over-hand frames (A: left hand and right boot up, B: the reverse).</summary>
             public Sprite ClimbA, ClimbB, ClimbAFlash, ClimbBFlash;
+            /// <summary>Back view sliding down a ladder: both hands up on the rails, both boots pressed to them.</summary>
+            public Sprite Slide, SlideFlash;
             /// <summary>Flat Palette.Dusk shape of the front view, for locked cards.</summary>
             public Sprite FrontLocked;
         }
@@ -157,6 +159,7 @@ namespace Bubblewright
             set.ClingFlash = clingFlash;
             set.ClimbA = BuildWickClimb(false, c.body, c.bodyDark, c.bodyLine, out set.ClimbAFlash);
             set.ClimbB = BuildWickClimb(true, c.body, c.bodyDark, c.bodyLine, out set.ClimbBFlash);
+            set.Slide = BuildWickSlide(c.body, c.bodyDark, c.bodyLine, out set.SlideFlash);
             characterSprites[c.id] = set;
             return set;
         }
@@ -233,6 +236,37 @@ namespace Bubblewright
             var pivot = new Vector2(11.5f, 0f);
             flash = c.Silhouette(Palette.Cream).ToSprite(name + "_Flash", pivot, ppu);
             return c.ToSprite(name, pivot, ppu);
+        }
+
+        /// <summary>
+        /// Ladder slide, back view. Same 23 x 30 canvas and feet pivot as the standing back view; both arms reach up and
+        /// grip the rails and the boots splay out onto them, so he drops without moving his limbs.
+        /// </summary>
+        Sprite BuildWickSlide(Color32 body, Color32 bodyDark, Color32 bodyLine, out Sprite flash)
+        {
+            var c = new PixelCanvas(23, 30);
+            c.Ellipse(11.5f, 11f, 8.5f, 8f, body);
+            c.EllipseOnFilled(11.5f, 2.5f, 10f, 3.5f, bodyDark);
+            c.RectOnFilled(3, 8, 17, 1, bodyLine);
+            // Boots splayed onto the rails, planted at the same height.
+            c.Rect(4, 1, 5, 3, Palette.Ink);
+            c.Rect(14, 1, 5, 3, Palette.Ink);
+            c.Rect(5, 3, 3, 1, Palette.Deep);
+            c.Rect(15, 3, 3, 1, Palette.Deep);
+            c.Ellipse(11.5f, 19.5f, 6.5f, 5.5f, body);
+            c.Ellipse(11.5f, 24f, 2f, 2.2f, body);
+            c.RectOnFilled(6, 14, 12, 1, bodyDark);
+            c.Rect(11, 26, 1, 2, Palette.Ink);
+            c.RectOnFilled(11, 15, 1, 9, bodyLine); // hood seam
+            // Both hands gripping the rails above his head, dark sleeves down to the shoulders.
+            c.Rect(2, 18, 2, 3, bodyDark);
+            c.Rect(1, 21, 3, 3, body);
+            c.Rect(19, 18, 2, 3, bodyDark);
+            c.Rect(19, 21, 3, 3, body);
+            c.Outline(Palette.Ink);
+            var pivot = new Vector2(11.5f, 0f);
+            flash = c.Silhouette(Palette.Cream).ToSprite("Wick_Slide_Flash", pivot, ppu);
+            return c.ToSprite("Wick_Slide", pivot, ppu);
         }
 
         /// <summary>Column of the cling sprite's outline on the wall side: the wall surface sits just right of it.</summary>
