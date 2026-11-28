@@ -504,6 +504,58 @@ namespace Bubblewright
         public float sootChargeSpeed = 11f;
         public float sootChargeHeight = 2f;
 
+        [Header("Boss: Crucible Forge")]
+        [Tooltip("Seconds on the storm clock of the Crucible Forge fight (the other bosses use bossTime).")]
+        public float forgeClock = 300f;
+        [Tooltip("Where the lava's top line starts (units, under the ground so the first storey is dry at first) and how fast it rises. It stops at the bottom of storey 5.")]
+        public float forgeLavaStart = -16f;
+        public float forgeLavaSpeed = 0.25f;
+        [Tooltip("Phase 1, Hammers. Health of each elbow, seconds the red shadow shows before a slam, seconds the elbow glows after it, seconds before the next arm slams.")]
+        public int forgeElbowHp = 5;
+        public float forgeSlamTell = 0.8f;
+        public float forgeSlamRest = 2f;
+        public float forgeArmGap = 1.2f;
+        [Tooltip("A slam breaks this many columns each side of where it lands, raises a spike strip that wide plus one, and throws a fan of sparks up.")]
+        public int forgeSlamHalfCols = 1;
+        public int forgeSparkCount = 5;
+        public float forgeSparkSpread = 22f;
+        [Tooltip("Phase 2, Pour. Seconds the lit lane shows before the pour sweeps; how far the stream sweeps either side of its lane's middle; its speed; seconds between passes.")]
+        public float forgePourTell = 0.7f;
+        public float forgePourHalfWidth = 2.5f;
+        public float forgePourSpeed = 2.5f;
+        public float forgePourRest = 1.4f;
+        [Tooltip("Molten drops thrown at Wick between passes: how many in a volley and the seconds between volleys.")]
+        public int forgeDropCount = 2;
+        public float forgeDropGap = 2.4f;
+        [Tooltip("Seconds the pour runs into the cooling vat before the steam cracks the crucible open, and seconds its core then stays open.")]
+        public float forgeVatTime = 1.2f;
+        public float forgeCoreOpen = 4f;
+        [Tooltip("Tier of the Gloop the top-middle pipe drops each pass (0 XL to 3 S).")]
+        public int forgePipeTier = 2;
+        [Tooltip("Phase 3, Bellows. Health of each bellows, seconds its grill is open between breaths (shorter on the hard road), the tell before a breath, how long the fire column burns, and the pause between one bellows's breath and the next.")]
+        public int forgeBellowsHp = 3;
+        public float forgeBellowsSilent = 2.4f;
+        public float forgeBellowsSilentHard = 1.5f;
+        public float forgeBreathTell = 0.7f;
+        public float forgeBreathTime = 1f;
+        public float forgeBellowsStagger = 0.9f;
+        [Tooltip("Phase 4, Quench. Seconds the core stays open after it lands, seconds it waits closed before it flies, and how long the flight takes and how high it arcs.")]
+        public float forgeLandOpen = 3f;
+        public float forgeLandWait = 1.6f;
+        public float forgeFlight = 1.1f;
+        public float forgeFlightPeak = 4f;
+        [Tooltip("The spiral that turns between landings (and in phase 5): arms, seconds between volleys, degrees it turns each volley.")]
+        public int forgeSpiralArms = 3;
+        public float forgeSpiralGap = 0.3f;
+        public float forgeSpiralTurn = 17f;
+        [Tooltip("Phase 4: a Gloop drops from a top corner pipe this often (seconds).")]
+        public float forgePipeEvery = 5f;
+        [Tooltip("Phase 5, Heart. Seconds between aimed bursts and between rings with a gap, how much faster everything comes when its health is almost gone (1 = twice as fast), and how far the core drifts side to side.")]
+        public float forgeBurstEvery = 2.6f;
+        public float forgeRingEvery = 3.6f;
+        public float forgeHeartRamp = 0.8f;
+        public float forgeHeartDrift = 3f;
+
         [Header("Clinger")]
         [Tooltip("A stuck Clinger starts to wobble when Wick crosses the lane straight out from the surface it holds, this close to its centre line (units). Under a ceiling, Wick's centre x; on a floor, Wick's centre x; on a wall, the gap between its centre and Wick's box vertically.")]
         public float clingerTriggerX = 1.5f;
