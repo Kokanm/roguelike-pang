@@ -270,10 +270,9 @@ namespace Bubblewright
         /// <summary>Back body sprite: the ladder frames while he climbs a moving rung, otherwise the standing view.</summary>
         void ApplyBackSprite(PlaceholderArt.CharacterSprites sprites)
         {
-            Sprite s = climbFrame < 0 ? (flashOn ? sprites.BackFlash : sprites.Back)
+            bodyBack.sprite = climbFrame < 0 ? (flashOn ? sprites.BackFlash : sprites.Back)
                 : climbFrame == 0 ? (flashOn ? sprites.ClimbAFlash : sprites.ClimbA)
                 : (flashOn ? sprites.ClimbBFlash : sprites.ClimbB);
-            bodyBack.sprite = s;
         }
 
         /// <summary>The ladder frame showing now (0 or 1), or -1 when the standing view is. Public for tests.</summary>
