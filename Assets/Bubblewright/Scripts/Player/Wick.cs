@@ -428,8 +428,8 @@ namespace Bubblewright
             if (jump && controllable && !Dead) jumpBufferClock = Mathf.Max(T.jumpBuffer, 1e-4f);
             coyoteClock = Mathf.Max(0f, coyoteClock - dt);
 
-            // No ladder grabs in the middle of a jump.
-            if (Mode != Mode.Climb && !Jumping && knockTimer <= 0f && wantClimb != 0f &&
+            // Up beside a ladder grabs it, in the air too: a jump that passes a ladder with up held catches it and climbs on.
+            if (Mode != Mode.Climb && knockTimer <= 0f && wantClimb != 0f &&
                 TryFindLadder(map, pos.x, pos.y, wantClimb, Mode, out int grabCol, out int grabRow))
             {
                 StartClimb(map, grabCol, grabRow);

@@ -227,6 +227,31 @@ namespace Bubblewright.Tests
         }
 
         [Test]
+        public void HoldingUpMidJumpNextToALadderGrabsItAndClimbs()
+        {
+            UseMap(StageLayout.Parse(Tower));
+            float ladderX = StageMap.CenterX(6);
+            wick.ResetForStage(ladderX - 2f, 0f, 3);
+            Step(0.1f);
+
+            Tick(1f, jump: true, climb: 1f);
+            Assert.IsTrue(wick.Jumping, "the jump started");
+
+            bool grabbed = false;
+            for (int i = 0; i < 120 && !grabbed && wick.Mode != Mode.Ground; i++)
+            {
+                Tick(Mathf.Sign(ladderX - X), climb: 1f);
+                grabbed = wick.Mode == Mode.Climb;
+            }
+            Assert.IsTrue(grabbed, "up in the air beside a ladder grabs it before he lands");
+
+            float y = wick.FeetY;
+            Step(0.2f, climb: 1f);
+            Assert.AreEqual(Mode.Climb, wick.Mode);
+            Assert.Greater(wick.FeetY, y, "and keeps climbing up, never slides down");
+        }
+
+        [Test]
         public void CannotJumpFromALadder()
         {
             UseMap(StageLayout.Parse(Tower));
