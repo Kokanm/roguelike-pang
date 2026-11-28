@@ -511,10 +511,12 @@ namespace Bubblewright
                 }
 
                 // In the air, which wall (if any) is touching him: it decides wall slides and wall jumps.
-                WallSide = Mode == Mode.Fall && !walkedOff ? FindWall(map, pos) : 0;
+                WallSide = Mode == Mode.Fall && !walkedOff ? FindWall(map, pos, wantMove) : 0;
 
                 // Jump from the ground, or just after walking off an edge. Never from a ladder or during knockback.
                 // In the air a press wall jumps off a touching wall, or else spends a double jump if he has one left.
+                // A kick off the wall he just left is refused, and that press is spent: it must not jump him again
+                // the moment he lands, or one wall could be bounced forever.
                 if (controllable && !Dead && jumpBufferClock > 0f && knockTimer <= 0f)
                 {
                     if (Mode == Mode.Ground && MustCrouch(map, pos.x, pos.y))
@@ -533,6 +535,10 @@ namespace Bubblewright
                     else if (Mode == Mode.Fall && !walkedOff && airJumpsLeft > 0)
                     {
                         StartAirJump();
+                    }
+                    else if (Mode == Mode.Fall && WallSide != 0)
+                    {
+                        jumpBufferClock = 0f;
                     }
                 }
                 if (Mode != Mode.Ground) Crouching = false;
@@ -684,23 +690,56 @@ namespace Bubblewright
 
         /// <summary>
         /// -1 or +1 when the arena wall or the side of a solid block (not a ladder) is within wallGrabDistance of
-        /// his hitbox on that side, 0 otherwise. Never inside a gap.
+        /// his hitbox on that side, 0 otherwise. Never inside a gap. A shaft no wider than his body puts both walls
+        /// in reach at once: the one he just kicked stays his until that push-off ends, then the other wall is the
+        /// one he can kick, so two walls still climb and one wall does not.
         /// </summary>
-        int FindWall(StageMap map, Vector3 pos)
+        int FindWall(StageMap map, Vector3 pos, float wantMove)
         {
             if (pos.y < 0f) return 0;
             float reach = T.wallGrabDistance;
+            bool left = false, right = false;
+            float leftX = 0f, rightX = 0f;
             float wallX = T.WickWallX;
-            if (pos.x <= -wallX + reach) { wallSurfaceX = -T.HalfWidth; return -1; }
-            if (pos.x >= wallX - reach) { wallSurfaceX = T.HalfWidth; return 1; }
+            if (pos.x <= -wallX + reach) { left = true; leftX = -T.HalfWidth; }
+            if (pos.x >= wallX - reach) { right = true; rightX = T.HalfWidth; }
             var box = BodyBox(pos.x, pos.y);
             // Only the middle of his body counts, so a corner brushing a block's top or bottom is not a wall.
             float yMin = box.yMin + box.height * 0.25f, yMax = box.yMax - box.height * 0.25f;
-            int left = SolidColumnBetween(map, box.xMin - reach, box.xMin - 1e-4f, yMin, yMax, -1);
-            if (left >= 0) { wallSurfaceX = StageMap.CellRect(left, 0).xMax; return -1; }
-            int right = SolidColumnBetween(map, box.xMax + 1e-4f, box.xMax + reach, yMin, yMax, 1);
-            if (right >= 0) { wallSurfaceX = StageMap.CellRect(right, 0).xMin; return 1; }
+            if (!left)
+            {
+                int col = SolidColumnBetween(map, box.xMin - reach, box.xMin - 1e-4f, yMin, yMax, -1);
+                if (col >= 0) { left = true; leftX = StageMap.CellRect(col, 0).xMax; }
+            }
+            if (!right)
+            {
+                int col = SolidColumnBetween(map, box.xMax + 1e-4f, box.xMax + reach, yMin, yMax, 1);
+                if (col >= 0) { right = true; rightX = StageMap.CellRect(col, 0).xMin; }
+            }
+
+            if (left && right) return WallInNarrowShaft(leftX, rightX, wantMove);
+            if (left) { wallSurfaceX = leftX; return -1; }
+            if (right) { wallSurfaceX = rightX; return 1; }
             return 0;
+        }
+
+        /// <summary>
+        /// Both walls are within reach, which only happens when the shaft is about as wide as he is. During the
+        /// push-off he is still leaving the wall he kicked. After that, the other wall is the one he can kick.
+        /// </summary>
+        int WallInNarrowShaft(float leftX, float rightX, float wantMove)
+        {
+            if (wallLockClock > 0f && lastKickSide != 0)
+            {
+                wallSurfaceX = lastKickSide < 0 ? leftX : rightX;
+                return lastKickSide;
+            }
+            if (lastKickSide < 0) { wallSurfaceX = rightX; return 1; }
+            if (lastKickSide > 0) { wallSurfaceX = leftX; return -1; }
+            if (wantMove > 0f) { wallSurfaceX = rightX; return 1; }
+            if (wantMove < 0f) { wallSurfaceX = leftX; return -1; }
+            wallSurfaceX = leftX;
+            return -1;
         }
 
         /// <summary>The column nearest to him (searching in direction dir) holding a solid, non-ladder tile in the box, or -1.</summary>
