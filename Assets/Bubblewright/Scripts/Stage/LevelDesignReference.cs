@@ -91,17 +91,17 @@ namespace Bubblewright
 
             Line("### Bubble tiers");
             Line();
-            Line($"Peak is the top of the bubble above the floor it bounces on. Every bubble moves sideways at {F(t.bubbleSpeedX)} u/s (Lead {F(t.bubbleSpeedX * t.Kind(BubbleKind.Lead).speedScale)} u/s). A ceramic bubble takes {t.ceramicHits} hits and adds {t.ceramicHits - 1} pop.");
+            Line($"Peak is the top of the bubble above the floor it bounces on. A bubble moves sideways at the base {F(t.bubbleSpeedX)} u/s times its tier's Speed x (Lead bubbles also times {F(t.Kind(BubbleKind.Lead).speedScale)}). A ceramic bubble takes {t.ceramicHits} hits and adds {t.ceramicHits - 1} pop.");
             Line();
-            Line("| Tier | `StageBuilder` | Diameter | Peak | Lead peak | Bounce time | Lead bounce time | Pops, Gloop | Pops, Trigloop |");
-            Line("|---|---|---|---|---|---|---|---|---|");
+            Line("| Tier | `StageBuilder` | Diameter | Peak | Lead peak | Bounce time | Lead bounce time | Speed x | Pops, Gloop | Pops, Trigloop |");
+            Line("|---|---|---|---|---|---|---|---|---|---|");
             string[] constants = { "TierXL", "TierL", "TierM", "TierS" };
             var lead = t.Kind(BubbleKind.Lead);
             for (int i = 0; i < t.tiers.Length; i++)
             {
                 var tier = t.tiers[i];
                 string constant = i < constants.Length ? constants[i] : i.ToString(CultureInfo.InvariantCulture);
-                Line($"| {tier.name} | `{constant}` | {F(tier.diameter)} | {F(tier.peakHeight)} | {F(tier.peakHeight * lead.peakScale)} | {F(tier.bounceTime)} s | {F(tier.bounceTime * lead.bounceTimeScale)} s | {StageReport.PopsNeeded(BubbleKind.Gloop, i)} | {StageReport.PopsNeeded(BubbleKind.Trigloop, i)} |");
+                Line($"| {tier.name} | `{constant}` | {F(tier.diameter)} | {F(tier.peakHeight)} | {F(tier.peakHeight * lead.peakScale)} | {F(tier.bounceTime)} s | {F(tier.bounceTime * lead.bounceTimeScale)} s | {F(t.BubbleSpeedX(BubbleKind.Gloop, i))} u/s | {StageReport.PopsNeeded(BubbleKind.Gloop, i)} | {StageReport.PopsNeeded(BubbleKind.Trigloop, i)} |");
             }
             Line();
 

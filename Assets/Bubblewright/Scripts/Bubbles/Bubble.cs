@@ -106,7 +106,7 @@ namespace Bubblewright
             return b;
         }
 
-        public float SpeedX => T.bubbleSpeedX * T.Kind(Kind).speedScale;
+        public float SpeedX => T.BubbleSpeedX(Kind, Tier);
 
         public void Tick(float dt)
         {

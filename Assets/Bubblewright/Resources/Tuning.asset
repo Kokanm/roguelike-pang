@@ -35,21 +35,25 @@ MonoBehaviour:
     diameter: 3.5
     peakHeight: 13
     bounceTime: 3
+    speedScale: 1
     score: 50
   - name: L
     diameter: 2.5
     peakHeight: 11
     bounceTime: 2.6
+    speedScale: 1.125
     score: 100
   - name: M
     diameter: 1.6
-    peakHeight: 8.5
-    bounceTime: 2.2
+    peakHeight: 7.5
+    bounceTime: 2
+    speedScale: 1.25
     score: 150
   - name: S
     diameter: 0.9
-    peakHeight: 6
-    bounceTime: 1.8
+    peakHeight: 4.5
+    bounceTime: 1.55
+    speedScale: 1.5
     score: 200
   kinds:
   - kind: 0
