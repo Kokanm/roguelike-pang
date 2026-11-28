@@ -59,21 +59,38 @@ namespace Bubblewright.Tests
         }
 
         [Test]
-        public void ClimbFramesAlternateWhileMovingOnALadder()
+        public void ClimbingUpAlternatesTheTwoClimbFrames()
+        {
+            wick.ResetForStage(StageMap.CenterX(19), 2f, 3);
+            Step(0.1f);
+            Step(0.1f, climb: 1f);
+            Assert.AreEqual(Mode.Climb, wick.Mode);
+            Step(0.1f, climb: 1f); // let the first rung step settle
+            var seen = new System.Collections.Generic.HashSet<int>();
+            for (int i = 0; i < 24; i++)
+            {
+                Step(Dt, climb: 1f);
+                seen.Add(wick.ClimbFrame);
+            }
+            Assert.IsTrue(seen.Contains(0) && seen.Contains(1), "both ladder frames show while he climbs up");
+            Assert.IsFalse(seen.Contains(-1) || seen.Contains(2));
+        }
+
+        [Test]
+        public void GoingDownALadderShowsTheSlidePoseAndMovesFasterThanClimbing()
         {
             wick.ResetForStage(StageMap.CenterX(19), 5f, 3);
             Step(0.1f);
             Step(0.1f, climb: -1f);
             Assert.AreEqual(Mode.Climb, wick.Mode);
-            var seen = new System.Collections.Generic.HashSet<int>();
-            Step(0.1f, climb: -1f); // let the first rung step settle
-            for (int i = 0; i < 40; i++)
+            float y0 = wick.FeetY;
+            for (int i = 0; i < 12; i++)
             {
                 Step(Dt, climb: -1f);
-                seen.Add(wick.ClimbFrame);
+                Assert.AreEqual(2, wick.ClimbFrame, "he slides, he does not climb, on the way down");
             }
-            Assert.IsTrue(seen.Contains(0) && seen.Contains(1), "both ladder frames show while he climbs");
-            Assert.IsFalse(seen.Contains(-1));
+            Assert.Greater(Tuning.I.ladderSlideSpeed, Tuning.I.climbSpeed);
+            Assert.AreEqual(Tuning.I.ladderSlideSpeed * 12 * Dt, y0 - wick.FeetY, 0.05f);
         }
 
         [Test]
@@ -92,7 +109,7 @@ namespace Bubblewright.Tests
         public void ClimbSpritesKeepTheStandingCanvasAndPivot()
         {
             var set = PlaceholderArt.I.SpritesFor(Character.Wick);
-            foreach (var s in new[] { set.ClimbA, set.ClimbB, set.ClimbAFlash, set.ClimbBFlash })
+            foreach (var s in new[] { set.ClimbA, set.ClimbB, set.ClimbAFlash, set.ClimbBFlash, set.Slide, set.SlideFlash })
             {
                 Assert.AreEqual(set.Back.rect.size, s.rect.size);
                 Assert.AreEqual(set.Back.pivot, s.pivot);
