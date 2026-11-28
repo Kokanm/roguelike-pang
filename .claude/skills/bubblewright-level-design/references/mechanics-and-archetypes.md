@@ -46,14 +46,14 @@ Heavy Boots and Frayed Cable are hard-world debuffs. Sand multiplies walking by 
 
 ### Bubble tiers
 
-Peak is the top of the bubble above the floor it bounces on. Every bubble moves sideways at 4 u/s (Lead 5.6 u/s). A ceramic bubble takes 2 hits and adds 1 pop.
+Peak is the top of the bubble above the floor it bounces on. A bubble moves sideways at the base 4 u/s times its tier's Speed x (Lead bubbles also times 1.4). A ceramic bubble takes 2 hits and adds 1 pop.
 
-| Tier | `StageBuilder` | Diameter | Peak | Lead peak | Bounce time | Lead bounce time | Pops, Gloop | Pops, Trigloop |
-|---|---|---|---|---|---|---|---|---|
-| XL | `TierXL` | 3.5 | 13 | 9.1 | 3 s | 1.8 s | 15 | 40 |
-| L | `TierL` | 2.5 | 11 | 7.7 | 2.6 s | 1.56 s | 7 | 13 |
-| M | `TierM` | 1.6 | 8.5 | 5.95 | 2.2 s | 1.32 s | 3 | 4 |
-| S | `TierS` | 0.9 | 6 | 4.2 | 1.8 s | 1.08 s | 1 | 1 |
+| Tier | `StageBuilder` | Diameter | Peak | Lead peak | Bounce time | Lead bounce time | Speed x | Pops, Gloop | Pops, Trigloop |
+|---|---|---|---|---|---|---|---|---|---|
+| XL | `TierXL` | 3.5 | 13 | 9.1 | 3 s | 1.8 s | 4 u/s | 15 | 40 |
+| L | `TierL` | 2.5 | 11 | 7.7 | 2.6 s | 1.56 s | 4.5 u/s | 7 | 13 |
+| M | `TierM` | 1.6 | 7.5 | 5.25 | 2 s | 1.2 s | 5 u/s | 3 | 4 |
+| S | `TierS` | 0.9 | 4.5 | 3.15 | 1.55 s | 0.93 s | 6 u/s | 1 | 1 |
 
 ### Bubble kinds
 

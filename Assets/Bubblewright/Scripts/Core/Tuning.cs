@@ -69,15 +69,15 @@ namespace Bubblewright
         public float heartPickupLife = 8f;
 
         [Header("Bubbles")]
-        [Tooltip("Horizontal speed, constant for every tier.")]
+        [Tooltip("Horizontal speed of an XL bubble. Each tier multiplies it by its own speedScale, so smaller bubbles run faster.")]
         public float bubbleSpeedX = 4f;
         [Tooltip("XL, L, M, S. Peak height is the TOP of the bubble above the floor.")]
         public TierSpec[] tiers =
         {
-            new TierSpec { name = "XL", diameter = 3.5f, peakHeight = 13f,  bounceTime = 3.0f, score = 50 },
-            new TierSpec { name = "L",  diameter = 2.5f, peakHeight = 11f,  bounceTime = 2.6f, score = 100 },
-            new TierSpec { name = "M",  diameter = 1.6f, peakHeight = 8.5f, bounceTime = 2.2f, score = 150 },
-            new TierSpec { name = "S",  diameter = 0.9f, peakHeight = 6f,   bounceTime = 1.8f, score = 200 },
+            new TierSpec { name = "XL", diameter = 3.5f, peakHeight = 13f,  bounceTime = 3.0f, speedScale = 1f,     score = 50 },
+            new TierSpec { name = "L",  diameter = 2.5f, peakHeight = 11f,  bounceTime = 2.6f, speedScale = 1.125f, score = 100 },
+            new TierSpec { name = "M",  diameter = 1.6f, peakHeight = 7.5f, bounceTime = 2.0f, speedScale = 1.25f,  score = 150 },
+            new TierSpec { name = "S",  diameter = 0.9f, peakHeight = 4.5f, bounceTime = 1.55f, speedScale = 1.5f,  score = 200 },
         };
         public KindSpec[] kinds =
         {
@@ -521,6 +521,13 @@ namespace Bubblewright
         public float WickWallX => HalfWidth - WickBodyHalfPixels * Pixel;
         public const float WickBodyHalfPixels = 11.5f;
 
+        /// <summary>Sideways speed of a bubble of this kind and tier: the base speed times the tier's and the kind's scale.</summary>
+        public float BubbleSpeedX(BubbleKind kind, int tier)
+        {
+            float tierScale = tier >= 0 && tier < tiers.Length && tiers[tier].speedScale > 0f ? tiers[tier].speedScale : 1f;
+            return bubbleSpeedX * tierScale * Kind(kind).speedScale;
+        }
+
         public KindSpec Kind(BubbleKind k)
         {
             foreach (var s in kinds) if (s.kind == k) return s;
@@ -578,6 +585,8 @@ namespace Bubblewright
         public float peakHeight;
         [Tooltip("Seconds from leaving the floor to landing again. Sets this tier's gravity.")]
         public float bounceTime;
+        [Tooltip("Multiplies Bubble Speed X for this tier. Smaller tiers run faster.")]
+        public float speedScale;
         public int score;
     }
 
