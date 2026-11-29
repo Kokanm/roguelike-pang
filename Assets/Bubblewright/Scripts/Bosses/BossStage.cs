@@ -25,5 +25,10 @@ namespace Bubblewright
         void Impact(Vector2 at, float strength);
         /// <summary>A puff of smoke or dust at this point (a pipe breathing, a foot scuffing). Looks only.</summary>
         void Puff(Vector2 at);
+        /// <summary>
+        /// Gives the fight's storm clock this many more seconds (the Sandglass flipping adds 20). A stage with no clock
+        /// to give (a test's fake) does nothing, so older fakes need not implement it.
+        /// </summary>
+        void AddTime(float seconds) { }
     }
 }

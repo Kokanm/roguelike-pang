@@ -297,5 +297,21 @@ namespace Bubblewright.Tests
             Assert.AreEqual(Mathf.CeilToInt(2 * Tuning.I.hardBossHpScale), hard.PhaseHp);
             Assert.Greater(hard.MaxHp, calm.MaxHp);
         }
+
+        [Test]
+        public void ExtendClockGivesTimeBackAndEndsAStormThatIsNowUnderTheLimit()
+        {
+            bool storm = false;
+            Assert.AreEqual(80f, BossFight.ExtendClock(100f, 20f, 240f, ref storm), 1e-4f);
+            Assert.IsFalse(storm);
+            Assert.AreEqual(0f, BossFight.ExtendClock(5f, 20f, 240f, ref storm), 1e-4f, "never under 0");
+            Assert.AreEqual(100f, BossFight.ExtendClock(100f, -5f, 240f, ref storm), 1e-4f, "a negative amount takes nothing");
+
+            storm = true;
+            Assert.AreEqual(250f, BossFight.ExtendClock(270f, 20f, 240f, ref storm), 1e-4f);
+            Assert.IsTrue(storm, "still over the limit: the storm goes on");
+            Assert.AreEqual(230f, BossFight.ExtendClock(250f, 20f, 240f, ref storm), 1e-4f);
+            Assert.IsFalse(storm, "back under the limit: the storm ends");
+        }
     }
 }

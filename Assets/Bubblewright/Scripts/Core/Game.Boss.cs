@@ -81,6 +81,8 @@ namespace Bubblewright
             }
 
             public void Puff(Vector2 at) => game.fx.Steam(at, Palette.Mist, 1, 2.2f, 0.25f);
+
+            public void AddTime(float seconds) => game.AddStormTime(seconds);
         }
 
         /// <summary>Maps discrete boss feel cues to proportional SFX, particles and trauma.</summary>

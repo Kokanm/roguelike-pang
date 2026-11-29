@@ -469,6 +469,9 @@ namespace Bubblewright
 
         float StageTimeLimit => run.IsBossStage ? StagePicker.BossTime(run.World, run.IsHard) : StagePicker.StageTime(run.Stage, run.IsHard) * stageTimeScale;
 
+        /// <summary>A boss gave the clock more time (IBossStage.AddTime): it goes back, and a storm already begun ends if the clock is back under the limit.</summary>
+        void AddStormTime(float seconds) => stormClock = BossFight.ExtendClock(stormClock, seconds, StageTimeLimit, ref storm);
+
         /// <summary>The storm speeds every bubble up by playing their motion faster; their arcs stay the same shape.</summary>
         float BubbleDt(float dt) => storm ? dt * T.stormSpeed : dt;
 
