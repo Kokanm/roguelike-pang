@@ -54,6 +54,11 @@ namespace Bubblewright
             public int row;
             public int width;
             public float phase;
+            /// <summary>
+            /// True for a strip a boss raised mid-fight: the Spikes view lines its cycle up so the tips poke up (the warning)
+            /// right away, and clears this.
+            /// </summary>
+            public bool startWarn;
         }
 
         readonly Cell[,] cells;

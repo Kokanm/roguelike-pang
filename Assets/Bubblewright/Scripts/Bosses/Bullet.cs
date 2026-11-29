@@ -148,6 +148,12 @@ namespace Bubblewright
             public float turnRate;
             /// <summary>The y of the surface a wave rides on, and the height of a stream's column above position.y.</summary>
             public float surfaceY, columnHeight;
+            /// <summary>
+            /// The floor and ceiling of the storey the bullet was fired in, for an aimed bullet's Out test. A bullet on the
+            /// ground storey (or with no map) uses 0 and Tuning.arenaHeight; a boss arena with several storeys fires from
+            /// the storey the boss stands in, so a bullet there is only out when it leaves that storey.
+            /// </summary>
+            public float floorY, topY;
             public bool done;
             public Action<Vector2> onLand;
 
@@ -172,8 +178,20 @@ namespace Bubblewright
                         return new Flight { kind = l.kind, position = l.position, velocity = l.velocity, radius = t.bossStreamHalfWidthPixels / ppu, life = l.life, columnHeight = StageMap.StoreyRows };
                     default:
                         var f = Aimed(l.position, l.velocity);
-                        return f;
+                        return InStoreyOf(f, l.position.y);
                 }
+            }
+
+            /// <summary>The flight with the bounds of the storey that y is in, when the stage has several; unchanged on the ground storey.</summary>
+            public static Flight InStoreyOf(Flight f, float y)
+            {
+                var map = Game.Map;
+                if (map == null || map.Storeys <= 1) return f;
+                int storey = map.StoreyOf(y);
+                if (storey <= 0) return f;
+                f.floorY = storey * (float)StageMap.StoreyRows + 1f; // the surface of this storey's floor row
+                f.topY = (storey + 1) * (float)StageMap.StoreyRows;
+                return f;
             }
 
             public static Flight Aimed(Vector2 position, Vector2 velocity) => new Flight
@@ -207,7 +225,7 @@ namespace Bubblewright
                     if (kind == BulletKind.Wave || kind == BulletKind.Shell || kind == BulletKind.Missile || kind == BulletKind.Stream)
                         return false;
                     float half = Tuning.I.HalfWidth;
-                    return position.y - radius <= 0f || position.y - radius > Tuning.I.arenaHeight ||
+                    return position.y - radius <= floorY || position.y - radius > (topY > 0f ? topY : Tuning.I.arenaHeight) ||
                            position.x + radius < -half || position.x - radius > half;
                 }
             }
