@@ -549,6 +549,45 @@ namespace Bubblewright
         public float glassTurnBackPause = 0.6f;
         public float glassTurnBackDist = 7f;
 
+        [Header("Boss: Burrowmaw")]
+        [Tooltip("Dust column on the floor this long before it breaches (never under bossTellMin). A fake column on the hard road shows a little shorter.")]
+        public float burrowBreachTell = 1f;
+        public float burrowFakeTell = 0.8f;
+        [Tooltip("Phase 1: seconds one leap takes, and how high above the floor it peaks (units).")]
+        public float burrowArcTime = 1.5f;
+        public float burrowArcPeak = 6.5f;
+        [Tooltip("Phase 1: how far along the floor one leap carries it (units).")]
+        public float burrowArcSpan = 11f;
+        [Tooltip("Pebbles in the fan sprayed from the top of the arc, and its spread in degrees.")]
+        public int burrowPebbles = 5;
+        public float burrowPebbleSpread = 44f;
+        [Tooltip("Seconds the sap sac stays out of the hole after a dive, with the core open.")]
+        public float burrowSacTime = 2f;
+        [Tooltip("Hits an open core takes before it shuts for this opening.")]
+        public int burrowHitsPerOpening = 3;
+        [Tooltip("Seconds it waits underground between leaps and lunges.")]
+        public float burrowUnder = 0.8f;
+        [Tooltip("Phase 2: units per second it climbs a trunk and crawls the branches, before the hard road and the storm.")]
+        public float burrowClimbSpeed = 6f;
+        public float burrowCrawlSpeed = 4.2f;
+        [Tooltip("Red shadow along the branch row this long before it starts to crawl.")]
+        public float burrowCrawlTell = 0.9f;
+        [Tooltip("Seconds between seed pods while it crawls; a pod bursts into a ring with a gap where it lands.")]
+        public float burrowPodEvery = 2.6f;
+        public float burrowPodTell = 0.7f;
+        public int burrowPodRingSlots = 16;
+        public int burrowPodRingGap = 3;
+        [Tooltip("Thorn nuts on the canopy: units per second a loose one falls, seconds the head stays open when one lands on it, seconds until a spent nut grows back.")]
+        public float burrowNutFall = 9f;
+        public float burrowHeadOpen = 4f;
+        public float burrowNutRegrow = 9f;
+        [Tooltip("Phase 3: seconds the floor shakes before it caves in, seconds a lunge takes pit to pit, how high its centre peaks (over the low branches, so a harpoon from a branch reaches it), how far along it carries, and the dust column lead.")]
+        public float burrowCollapseTell = 1.5f;
+        public float burrowLungeTime = 2f;
+        public float burrowLungePeak = 10f;
+        public float burrowLungeSpan = 12f;
+        public float burrowLungeTell = 1f;
+
         [Header("Clinger")]
         [Tooltip("A stuck Clinger starts to wobble when Wick crosses the lane straight out from the surface it holds, this close to its centre line (units). Under a ceiling, Wick's centre x; on a floor, Wick's centre x; on a wall, the gap between its centre and Wick's box vertically.")]
         public float clingerTriggerX = 1.5f;

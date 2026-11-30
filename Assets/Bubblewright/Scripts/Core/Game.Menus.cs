@@ -171,7 +171,7 @@ namespace Bubblewright
             Centered("PAUSED", top, 14 * k, UiText.Primary);
 
             float x0 = (Screen.width - (PauseItems.Length * w + (PauseItems.Length - 1) * gap)) * 0.5f;
-            bool canHover = !Application.isMobilePlatform;
+            bool canHover = !TouchControlsView.IsMobile;
             Vector2 mouse = Event.current.mousePosition;
             bool mouseMoved = (mouse - lastMouse).sqrMagnitude > 0.5f;
             lastMouse = mouse;
