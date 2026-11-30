@@ -44,6 +44,7 @@ namespace Bubblewright
         readonly List<TempTile> temps = new List<TempTile>();
         readonly List<FlashingPipe> pipes = new List<FlashingPipe>();
         readonly bool[] hatchUnlocked = new bool[StageMap.MaxStoreys];
+        readonly List<int> openedGaps = new List<int>();
 
         float hazardSpeed, hazardStop;
 
@@ -60,6 +61,8 @@ namespace Bubblewright
         public Action<int, int> OnTempExpire;
         /// <summary>A pipe finished flashing. The game spawns the Gloop.</summary>
         public Action<PipeLaunch> OnPipe;
+        /// <summary>A spike strip was raised by AddSpikeStrip: col, row, width. Game rebuilds the strips' view.</summary>
+        public Action<int, int, int> OnSpikeStrip;
 
         // ---------------------------------------------------------------- tiles
 
@@ -143,9 +146,26 @@ namespace Bubblewright
             {
                 if (map.IsGap(c)) continue;
                 map.SetGap(c, true);
+                openedGaps.Add(c);
                 opened++;
             }
             return opened;
+        }
+
+        /// <summary>Ground columns a boss opened with OpenFloorGap that are still open.</summary>
+        public int OpenedGapCount => openedGaps.Count;
+
+        /// <summary>
+        /// Closes every ground column the boss opened (the stage's own gaps stay), so the road doors, which stand on the
+        /// floor, can be reached once the boss has fallen. Returns how many columns it closed.
+        /// </summary>
+        public int CloseOpenedGaps()
+        {
+            if (map == null) return 0;
+            int closed = openedGaps.Count;
+            foreach (int c in openedGaps) map.SetGap(c, false);
+            openedGaps.Clear();
+            return closed;
         }
 
         /// <summary>Changes the surface of a tile, or of the ground when r is -1. False for an empty cell or a gap.</summary>
@@ -163,6 +183,27 @@ namespace Bubblewright
             if (cell.kind == TileKind.Empty) return false;
             cell.surface = surface;
             map.Set(c, r, cell);
+            return true;
+        }
+
+        // ---------------------------------------------------------------- spike strips
+
+        /// <summary>
+        /// Raises a retracting spike strip width columns wide on the surface of tile (c, r), or of the ground when r is -1:
+        /// it pokes up its tips at once (the warning) and then cycles like any strip. False when the strip would leave the
+        /// map, sit on an empty cell or a gap, or overlap a strip that is already there.
+        /// </summary>
+        public bool AddSpikeStrip(int c, int r, int width)
+        {
+            if (map == null || width < 1 || c < 0 || c + width > StageMap.Cols || r < -1 || r >= map.Rows) return false;
+            for (int i = c; i < c + width; i++)
+            {
+                if (r < 0 ? map.IsGap(i) : map.Get(i, r).kind == TileKind.Empty) return false;
+            }
+            foreach (var s in map.spikes)
+                if (s.row == r && c < s.col + s.width && s.col < c + width) return false;
+            map.spikes.Add(new StageMap.SpikeStrip { col = c, row = r, width = width, startWarn = true });
+            OnSpikeStrip?.Invoke(c, r, width);
             return true;
         }
 

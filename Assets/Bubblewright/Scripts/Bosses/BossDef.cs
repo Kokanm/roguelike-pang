@@ -59,6 +59,8 @@ namespace Bubblewright
 
         /// <summary>Adds the boss's armour, cores and parts with health.</summary>
         public virtual void BuildParts(Boss boss, bool hard) { }
+        /// <summary>Optional per-tick hook while the boss is staggering between phases (e.g. falling to the floor).</summary>
+        public virtual void TickStagger(Boss boss, float dt) { }
         /// <summary>The hard road's extra moves: each boss adds its own here.</summary>
         public virtual void ApplyHard(Boss boss) { }
         /// <summary>The boss's sprites; a boss with its own painter overrides this.</summary>

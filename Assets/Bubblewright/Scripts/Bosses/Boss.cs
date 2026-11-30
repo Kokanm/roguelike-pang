@@ -74,6 +74,13 @@ namespace Bubblewright
         /// hurt Wick.
         /// </summary>
         public bool Hidden { get; set; }
+        /// <summary>
+        /// True while the boss is visible but has no hitbox (e.g. falling or laying stunned on the ground between phases):
+        /// it does not hurt Wick on contact and harpoons/weapons pass through it.
+        /// </summary>
+        public bool Intangible { get; set; }
+        /// <summary>True when an attached IBossVisual draws the full boss body in place of the static SpriteRenderer.</summary>
+        public bool VisualReplacesBody { get; set; }
         /// <summary>Which sprite set is drawn, for a boss with more than one pose (BossSprites.Pose). 0 is the normal one.</summary>
         public int Pose { get; set; }
         /// <summary>Draws the sprite mirrored, for a boss that faces left.</summary>
@@ -143,11 +150,12 @@ namespace Bubblewright
         Vector2 visualOffset;
         float recoilY;
         float staggerSteamClock;
+        bool defeatedHidden;
 
         /// <summary>Current visual-only local scale of the boss sprite (always returns to exact Vector3.one at rest).</summary>
         public Vector3 VisualScale => transform.localScale;
-        /// <summary>True while the boss body SpriteRenderer is visible (false when Hidden or after Hide).</summary>
-        public bool BodyVisible => body != null && body.enabled;
+        /// <summary>True while the boss body visual is visible (false when Hidden or after Hide).</summary>
+        public bool BodyVisible => !Hidden && !defeatedHidden && (VisualReplacesBody || (body != null && body.enabled));
 
         /// <summary>Emits a discrete game-feel cue for Game to drive FX, SFX and trauma.</summary>
         public void EmitCue(BossCue cue, Vector2 at) => OnCue?.Invoke(cue, at);
@@ -307,7 +315,7 @@ namespace Bubblewright
         /// <summary>The first part (in the order they were added) that the area overlaps, or null.</summary>
         public BossPart FirstPartTouching(Rect area)
         {
-            if (Hidden) return null;
+            if (Hidden || Intangible) return null;
             foreach (var p in parts)
                 if (p.World(this).Overlaps(area)) return p;
             return null;
@@ -315,11 +323,11 @@ namespace Bubblewright
 
         /// <summary>
         /// True when Wick's box (or anything else that hurts by touching) meets the boss: its parts for a boss that sets
-        /// ContactFromParts, otherwise its whole body. Never while it is hidden.
+        /// ContactFromParts, otherwise its whole body. Never while it is hidden or intangible.
         /// </summary>
         public bool ContactWith(Rect box)
         {
-            if (Hidden) return false;
+            if (Hidden || Intangible) return false;
             if (!Def.ContactFromParts) return Body.Overlaps(box);
             foreach (var p in parts)
                 if (!p.Harmless && p.World(this).Overlaps(box)) return true;
@@ -414,6 +422,7 @@ namespace Bubblewright
 
         public void Hide()
         {
+            defeatedHidden = true;
             body.enabled = tell.enabled = false;
             ClearAnticipate();
             visualSpring.Reset();
@@ -481,6 +490,7 @@ namespace Bubblewright
                 {
                     StaggerLeft -= dt;
                     TickStaggerVisual(dt);
+                    Def.TickStagger(this, dt);
                     if (StaggerLeft <= 0f) EndStagger();
                 }
                 else
@@ -534,6 +544,7 @@ namespace Bubblewright
         void EndStagger()
         {
             Staggering = false;
+            Intangible = false;
             shakeOffset = Vector2.zero;
             Tilt = 0f;
             ClearAnticipate();
@@ -697,7 +708,7 @@ namespace Bubblewright
             transform.localScale = scale;
             transform.rotation = Quaternion.Euler(0f, 0f, Flip ? -Tilt : Tilt);
             body.flipX = Flip;
-            body.enabled = !Hidden;
+            body.enabled = !Hidden && !defeatedHidden && !VisualReplacesBody;
             // Markers are children, so they follow the boss unless they are put back on their own spot.
             // Reset their lossy scale compensation so pot markers never squash when Sootjack squashes.
             Vector3 invScale = new Vector3(

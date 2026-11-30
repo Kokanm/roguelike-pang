@@ -51,7 +51,7 @@ namespace Bubblewright
             boss.OnShoot = FireBullet;
             boss.OnBouncy = FireBouncy;
             boss.OnBalloon = ReleaseBalloon;
-            tells = new Tells(world);
+            tells = new Tells(world, CurrentTheme);
             boss.Stage = new BossStageHost(this);
             bossBarTrail = new float[boss.Phases.Count];
             for (int i = 0; i < bossBarTrail.Length; i++) bossBarTrail[i] = 1f;
@@ -81,6 +81,8 @@ namespace Bubblewright
             }
 
             public void Puff(Vector2 at) => game.fx.Steam(at, Palette.Mist, 1, 2.2f, 0.25f);
+
+            public void AddTime(float seconds) => game.AddStormTime(seconds);
         }
 
         /// <summary>Maps discrete boss feel cues to proportional SFX, particles and trauma.</summary>
@@ -344,7 +346,9 @@ namespace Bubblewright
                 arena.OpenHatchOf(boss.Phases[phaseIndex]);
                 RefreshHatches();
             }
-            var drop = new Vector2(Mathf.Clamp(boss.Centre.x, -T.HalfWidth + 2f, T.HalfWidth - 2f), T.arenaHeight - 2f);
+            // A crate and a heart fall in the storey the boss stands in (a five-storey arena fights one storey per phase).
+            float storeyBase = Map != null ? Map.StoreyBase(boss.Centre.y) : 0f;
+            var drop = new Vector2(Mathf.Clamp(boss.Centre.x, -T.HalfWidth + 2f, T.HalfWidth - 2f), storeyBase + T.arenaHeight - 2f);
             if (result.dropCrate && dropper != null)
             {
                 var spec = dropper.RollGuaranteed();
@@ -387,11 +391,23 @@ namespace Bubblewright
             Sfx.Play(Sound.PhaseBreak, 0.85f, 0.95f);
         }
 
+        /// <summary>
+        /// The boss has fallen: the floor it opened closes again so Wick can walk to the road doors. Not while Wick is below
+        /// the floor line (falling into the pit); his gap fall puts him back on safe footing first.
+        /// </summary>
+        void RestoreFloorAfterBoss()
+        {
+            if (arena == null || arena.OpenedGapCount == 0 || wick == null || wick.FeetY < 0f) return;
+            arena.CloseOpenedGaps();
+            fx.Debris(new Vector2(0f, 0.2f), CurrentTheme.tileFill, CurrentTheme.tileCap, 18);
+        }
+
         float bossDebrisClock;
         int bossDefeatPops;
 
         void TickBossDefeat(float dt)
         {
+            RestoreFloorAfterBoss();
             boss.Tick(dt, WickCentre, false);
             bossDebrisClock += dt;
             if (bossDebrisClock >= 0.09f && boss.DyingTime < T.bossDeathShake)
@@ -418,43 +434,7 @@ namespace Bubblewright
             }
         }
 
-        // ------------------------------------------------------------------ HUD
-
-        /// <summary>
-        /// The boss's health bar under the storm timer: same width, 4 px tall. The track is the timer's track colour,
-        /// the fill the theme's tileCap with a 1 px cream leading edge and a trailing damage ghost bar, shrinking from the right.
-        /// Name at the left end, hp at the right.
-        /// </summary>
-        void DrawBossBar(Vector2 topLeft, Vector2 topRight, float pad, int k)
-        {
-            float left = topLeft.x + pad, width = topRight.x - topLeft.x - 2 * pad;
-            float barY = topLeft.y + 5 * k; // just under the timer's 2 px track
-            var track = new Rect(left, barY, width, 4 * k);
-            // One segment per phase with a 2 px gap; the current one drains, spent ones are empty.
-            var segs = BossFight.BarSegments(boss, width, 2 * k);
-            for (int i = 0; i < segs.Count; i++)
-            {
-                var seg = segs[i];
-                float sx = Mathf.Round(left + seg.x), sw = Mathf.Round(seg.width);
-                FillRect(new Rect(sx, track.y, sw, track.height), WithAlpha(Palette.Ink, UiText.TimerTrackAlpha));
-                if (bossBarTrail != null && i < bossBarTrail.Length && bossBarTrail[i] > seg.fill + 0.005f)
-                {
-                    float tw = Mathf.Round(sw * bossBarTrail[i]);
-                    FillRect(new Rect(sx, track.y, tw, track.height), Palette.Coral);
-                }
-                float w = Mathf.Round(sw * seg.fill);
-                if (w <= 0f) continue;
-                bool activeFlash = i == boss.PhaseIndex && bossBarFlash > 0f && !FeelSettings.ReduceFlash;
-                Color fill = activeFlash ? Color.Lerp(CurrentTheme.tileCap, Palette.Cream, bossBarFlash / 0.14f) : (Color)CurrentTheme.tileCap;
-                FillRect(new Rect(sx, track.y, w, track.height), fill);
-                FillRect(new Rect(sx + Mathf.Max(0f, w - k), track.y, Mathf.Min(k, w), track.height), Palette.Cream);
-            }
-            DrawBossPartBars(k);
-            // The name and the health sit on the row under the bar, over the sky; the timer text shares that row in the middle.
-            float textY = barY + 5 * k;
-            Label(boss.Name, left, textY, UiText.Primary, TextAnchor.UpperLeft, 160 * k);
-            Label($"{boss.Hp}/{boss.MaxHp}", left + width - 160 * k, textY, UiText.Primary, TextAnchor.UpperRight, 160 * k);
-        }
+        // ------------------------------------------------------------------ HUD (drawn in Game.Hud.cs)
 
         /// <summary>A small bar over each part that has health of its own (arms, bellows, valves).</summary>
         void DrawBossPartBars(int k)

@@ -68,7 +68,7 @@ namespace Bubblewright
         /// </summary>
         public static int HarpoonHits(Boss boss, IList<Harpoon> harpoons, Action<int, Vector2> damage = null)
         {
-            if (boss == null || boss.Hp <= 0 || boss.Hidden) return 0; // a boss in a chimney is not there to hit
+            if (boss == null || boss.Hp <= 0 || boss.Hidden || boss.Intangible) return 0; // a boss in a chimney or stunned intangible is not there to hit
             int hits = 0;
             foreach (var h in harpoons)
             {
@@ -122,6 +122,19 @@ namespace Bubblewright
             }
             bubbles.Clear();
             return snapshot.Count;
+        }
+
+        // ------------------------------------------------------------------ the storm clock
+
+        /// <summary>
+        /// A boss gave the clock more time: the clock (seconds elapsed) goes back by seconds, never under 0, and a storm
+        /// that has begun ends again when the clock is back under limit.
+        /// </summary>
+        public static float ExtendClock(float clock, float seconds, float limit, ref bool storm)
+        {
+            clock = Mathf.Max(0f, clock - Mathf.Max(0f, seconds));
+            if (storm && clock < limit) storm = false;
+            return clock;
         }
 
         // ------------------------------------------------------------------ phases and the bar

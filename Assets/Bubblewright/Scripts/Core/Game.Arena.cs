@@ -40,6 +40,11 @@ namespace Bubblewright
                 fx.Debris(StageMap.CellRect(c, r).center, CurrentTheme.tileFill, CurrentTheme.tileShade, 4);
                 Sfx.Play(Sound.Bounce, 1.4f, 0.4f);
             };
+            arena.OnSpikeStrip = (c, r, width) =>
+            {
+                Sfx.Play(Sound.Bounce, 1.9f, 0.3f);
+                AddTrauma(T.smallTrauma * 0.5f);
+            };
             arena.TileBlocked = (c, r) => wick != null && wick.Hitbox.Overlaps(StageMap.CellRect(c, r));
             arena.OnPipe = launch =>
             {

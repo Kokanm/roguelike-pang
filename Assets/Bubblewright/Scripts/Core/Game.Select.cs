@@ -126,7 +126,7 @@ namespace Bubblewright
             float w = Mathf.Min(120 * k, Mathf.Floor(((T.referenceResolution.x - 12) * k - (count - 1) * gap) / count));
             float h = 172 * k;
             float x0 = (Screen.width - (count * w + (count - 1) * gap)) * 0.5f;
-            bool canHover = !Application.isMobilePlatform;
+            bool canHover = !TouchControlsView.IsMobile;
 
             Vector2 mouse = Event.current.mousePosition;
             bool mouseMoved = (mouse - lastMouse).sqrMagnitude > 0.5f;
@@ -184,7 +184,7 @@ namespace Bubblewright
                 Row("SHOT SPEED", c.ShotSpeedPips, 5);
             }
 
-            bool touchUi = Application.isMobilePlatform || input.TouchUsed;
+            bool touchUi = TouchControlsView.IsMobile || input.TouchUsed;
             float below = top + h + 8 * k;
             Centered(touchUi ? "Tap a hero" : "Left/right and Enter, or click a hero    Esc: back", below, 8 * k, UiText.Secondary);
         }
