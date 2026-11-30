@@ -536,10 +536,11 @@ namespace Bubblewright
         public float burrowNutFall = 9f;
         public float burrowHeadOpen = 4f;
         public float burrowNutRegrow = 9f;
-        [Tooltip("Phase 3: seconds the floor shakes before it caves in, seconds a lunge takes top to bottom, how high its centre peaks, and the dust column lead.")]
+        [Tooltip("Phase 3: seconds the floor shakes before it caves in, seconds a lunge takes pit to pit, how high its centre peaks (over the low branches, so a harpoon from a branch reaches it), how far along it carries, and the dust column lead.")]
         public float burrowCollapseTell = 1.5f;
-        public float burrowLungeTime = 1.9f;
-        public float burrowLungePeak = 8f;
+        public float burrowLungeTime = 2f;
+        public float burrowLungePeak = 10f;
+        public float burrowLungeSpan = 12f;
         public float burrowLungeTell = 1f;
 
         [Header("Clinger")]

@@ -8,13 +8,16 @@ namespace Bubblewright
     /// World 2, the creature: a giant root grub with bark plates (design spec, World 2). Its sap sac, on its tail, is the
     /// core; in phase 2 its head becomes a second core while a thorn nut has cracked it.
     ///
+    /// The grub has three bark plates between its head and its sac; one falls off at each phase break, so it is shorter
+    /// every phase.
+    ///
     /// Phase 1, Breach (7): a dust column on the floor, then 1 s later it leaps out of the soil in a long arc, sprays a
     /// pebble fan from the top and dives back in; the sac sticks out of the hole for a moment (open). Its whole body hurts.
     /// Phase 2, Strangle (7): it coils up a trunk and crawls the high branches, breaking every branch it crosses, and
     /// spits seed pods that burst into rings with a gap. Three thorn nuts hang from the canopy: shoot one loose and it drops
     /// on the head when the grub crawls under it, cracking the bark so the head is a core for 4 s. Phase 3, Sinkhole (8):
-    /// the whole floor caves in. It circles in the pit and lunges up through the gap where dust falls; flying through,
-    /// both ends are cores. On the hard road phases 1 and 3 show two dust columns (one is a fake), the pods come in
+    /// the whole floor caves in. Down to one plate, it circles in the pit and leaps out where dust falls, in a
+    /// high arc over Wick's column; in the air both ends are cores, so a harpoon from a branch meets one. On the hard road phases 1 and 3 show two dust columns (one is a fake), the pods come in
     /// pairs and one nut is missing.
     /// </summary>
     [Preserve]
@@ -23,9 +26,24 @@ namespace Bubblewright
         public const string ArenaName = "w2_burrowmaw_grove";
 
         /// <summary>The sprite and part sets: the grub flat (head right), upright (head up), a tail sticking out of a hole, with a core lit or not.</summary>
-        public const int HorizSac = 0, VertSac = 1, TailOut = 2, HorizHead = 3, VertHead = 4, VertBoth = 5;
+        public const int HorizSac = 0, VertSac = 1, TailOut = 2, HorizHead = 3, VertHead = 4, VertBoth = 5, HorizBoth = 6;
+        /// <summary>Sprite sets per plate count: Boss.Pose is the shape plus Shapes times the plates it has lost.</summary>
+        public const int Shapes = 7;
 
-        public const float HalfLength = 3.5f;
+        /// <summary>Bark plates left: 3 in phase 1, 2 in phase 2, 1 in phase 3. A plate falls off when a phase ends.</summary>
+        public static int Plates(Boss boss) => Mathf.Clamp(MaxPlates - boss.PhaseIndex - (boss.Staggering ? 1 : 0), 1, MaxPlates);
+        /// <summary>Half the grub's length with this many plates.</summary>
+        public static float HalfLengthOf(int plates) => EndLength + PlateLength * plates * 0.5f;
+        public static float Half(Boss boss) => HalfLengthOf(Plates(boss));
+        /// <summary>The shape a pose shows (HorizSac to HorizBoth), whatever its plate count.</summary>
+        public static int ShapeOf(Boss boss) => boss.Pose % Shapes;
+
+        /// <summary>Half the length of the whole grub at the start (three bark plates); it starts the fight this long.</summary>
+        public const float HalfLength = EndLength + PlateLength * 1.5f;
+        /// <summary>The head and the sac are each this long; between them sit the bark plates, one of which falls off at each phase break.</summary>
+        public const float EndLength = 1.6f;
+        public const float PlateLength = 1.25f;
+        public const int MaxPlates = 3;
         public const float HalfWidth = 1.2f;
 
         /// <summary>Wick-facing y of the high branch row's top (row 7 is 7 to 8); the grub crawls with its belly on it.</summary>
@@ -96,8 +114,11 @@ namespace Bubblewright
         /// Gives the boss the parts of a shape. The sac comes first, then the head, then the armour, so a shot that touches
         /// the sac and the bark counts as the sac. A core keeps its Open state; the nuts (not listed in BodyParts) stay.
         /// </summary>
-        public static void SetShape(Boss boss, int shape, int dir, bool up)
+        public static void SetShape(Boss boss, int shape, int dir, bool up, int plates = 0)
         {
+            if (plates <= 0) plates = Plates(boss);
+            plates = Mathf.Clamp(plates, 1, MaxPlates);
+            float b = PlateLength * plates * 0.5f; // half the bark
             var sac = boss.Part("sac") ?? new BossPart { Name = "sac", IsCore = true };
             var head = boss.Part("head") ?? new BossPart { Name = "head", IsCore = true };
             foreach (var name in BodyParts)
@@ -108,7 +129,7 @@ namespace Bubblewright
             sac.Harmless = false;
             head.Harmless = false;
             bool vertical = shape == VertSac || shape == VertHead || shape == VertBoth;
-            boss.Pose = shape;
+            boss.Pose = shape + Shapes * (MaxPlates - plates);
             boss.Flip = !vertical && shape != TailOut && dir < 0;
             if (shape == TailOut)
             {
@@ -120,18 +141,18 @@ namespace Bubblewright
             }
             if (vertical)
             {
-                head.Local = V(-1.1f, 1.9f, 2.2f, 1.6f, up);
-                sac.Local = V(-0.9f, -3.5f, 1.8f, 1.6f, up);
+                head.Local = V(-1.1f, b, 2.2f, EndLength, up);
+                sac.Local = V(-0.9f, -b - EndLength, 1.8f, EndLength, up);
                 boss.AddPart(sac);
                 boss.AddPart(head);
-                boss.AddPart(new BossPart { Name = "bark", Local = V(-HalfWidth, -1.9f, HalfWidth * 2f, 3.8f, up) });
+                boss.AddPart(new BossPart { Name = "bark", Local = V(-HalfWidth, -b, HalfWidth * 2f, b * 2f, up) });
                 return;
             }
-            sac.Local = H(-HalfLength, -0.9f, 1.6f, 1.8f, dir);
-            head.Local = H(1.9f, -1.1f, 1.6f, 2.2f, dir);
+            sac.Local = H(-b - EndLength, -0.9f, EndLength, 1.8f, dir);
+            head.Local = H(b, -1.1f, EndLength, 2.2f, dir);
             boss.AddPart(sac);
             boss.AddPart(head);
-            boss.AddPart(new BossPart { Name = "bark", Local = H(-1.9f, -HalfWidth, 3.8f, HalfWidth * 2f, dir) });
+            boss.AddPart(new BossPart { Name = "bark", Local = H(-b, -HalfWidth, b * 2f, HalfWidth * 2f, dir) });
         }
 
         /// <summary>Which sprite set shows the lit core: the sac, the head, or both (a lunge).</summary>
@@ -140,9 +161,10 @@ namespace Bubblewright
             var sac = boss.Part("sac");
             var head = boss.Part("head");
             bool s = sac != null && sac.Open, h = head != null && head.Open;
-            if (boss.Pose == TailOut) return;
-            if (horizontal) boss.Pose = h && !s ? HorizHead : HorizSac;
-            else boss.Pose = s && h ? VertBoth : h ? VertHead : VertSac;
+            if (ShapeOf(boss) == TailOut) return;
+            int lost = boss.Pose / Shapes * Shapes;
+            if (horizontal) boss.Pose = lost + (s && h ? HorizBoth : h ? HorizHead : HorizSac);
+            else boss.Pose = lost + (s && h ? VertBoth : h ? VertHead : VertSac);
         }
 
         static Vector2 CoreAt(Boss boss, string name)
@@ -166,6 +188,22 @@ namespace Bubblewright
             {
                 boss.EmitCue(BossCue.CoreShut, CoreAt(boss, name));
             }
+        }
+
+        /// <summary>
+        /// The phase is over: a bark plate falls off (debris where it was) and the grub lies on the floor, one plate
+        /// shorter, through the stagger.
+        /// </summary>
+        static void ShedPlate(Boss boss, float x)
+        {
+            int plates = Mathf.Clamp(MaxPlates - (boss.PhaseIndex + 1), 1, MaxPlates);
+            x = Mathf.Clamp(x, -EdgeX, EdgeX);
+            boss.Hidden = false;
+            boss.Tilt = 0f;
+            SetShape(boss, HorizSac, 1, true, plates);
+            boss.SetPosition(x, HalfWidth);
+            boss.PopVisual(new Vector2(1.18f, 0.84f), 0.24f);
+            boss.Stage?.Impact(new Vector2(x, HalfWidth), 0.9f);
         }
 
         static void CloseCores(Boss boss)
@@ -258,9 +296,7 @@ namespace Bubblewright
                 CloseCores(boss);
                 boss.Tilt = 0f;
                 boss.Hidden = false;
-                float x = Mathf.Clamp(float.IsNaN(toX) ? 0f : toX, -EdgeX, EdgeX);
-                SetShape(boss, TailOut, 1, true);
-                boss.SetPosition(x, TailY);
+                ShedPlate(boss, float.IsNaN(toX) ? 0f : toX);
             }
 
             /// <summary>A leap starts at Wick's column and runs toward the middle, never into a trunk.</summary>
@@ -465,9 +501,9 @@ namespace Bubblewright
                         TickCrawl(boss, stage, move, k);
                         break;
                     case State.ClimbDown:
-                        float y = Mathf.Max(HalfLength, boss.Centre.y - T.burrowClimbSpeed * move);
+                        float y = Mathf.Max(Half(boss), boss.Centre.y - T.burrowClimbSpeed * move);
                         boss.SetPosition(-side * TrunkX, y);
-                        if (y <= HalfLength + 1e-3f)
+                        if (y <= Half(boss) + 1e-3f)
                         {
                             boss.Stage.Puff(new Vector2(-side * TrunkX, 0.3f));
                             boss.EmitCue(BossCue.Dive, new Vector2(-side * TrunkX, 0.4f));
@@ -490,8 +526,7 @@ namespace Bubblewright
                     if (nut != null) nut.state = NutState.Gone;
                 }
                 for (int i = 0; i < nuts.Length; i++) boss.ShowMarker("nut" + i, false);
-                SetShape(boss, TailOut, 1, true);
-                boss.SetPosition(Mathf.Clamp(boss.Centre.x, -EdgeX, EdgeX), TailY);
+                ShedPlate(boss, boss.Centre.x);
             }
 
             void Emerge(Boss boss)
@@ -499,7 +534,7 @@ namespace Bubblewright
                 boss.Hidden = false;
                 SetShape(boss, VertSac, 1, true);
                 Lit(boss, false);
-                boss.SetPosition(TrunkSideX, HalfLength);
+                boss.SetPosition(TrunkSideX, Half(boss));
                 boss.PopVisual(new Vector2(0.8f, 1.25f), 0.22f);
                 boss.EmitCue(BossCue.Emerge, new Vector2(TrunkSideX, 0.5f));
                 boss.Stage.Impact(new Vector2(TrunkSideX, 0f), 0.6f);
@@ -512,7 +547,7 @@ namespace Bubblewright
             {
                 state = State.CrawlTell;
                 SetShape(boss, HorizSac, crawlDir, true);
-                boss.SetPosition(side * (13f - HalfLength * 0.5f - 1.5f), CrawlY);
+                boss.SetPosition(side * (13f - Half(boss) - 0.2f), CrawlY);
                 var lane = new Rect(-13f, HighRow, 26f, 0.5f);
                 stage.Telegraph(TellKind.RedShadow, lane, T.burrowCrawlTell, () =>
                 {
@@ -526,7 +561,7 @@ namespace Bubblewright
             void TickCrawl(Boss boss, IBossStage stage, float move, float k)
             {
                 float x = boss.Centre.x + crawlDir * T.burrowCrawlSpeed * move;
-                float limit = 13f - HalfLength - 0.5f;
+                float limit = 13f - Half(boss) - 0.5f;
                 bool done = crawlDir * x >= limit;
                 x = done ? crawlDir * limit : x;
                 boss.SetPosition(x, CrawlY + Mathf.Abs(Mathf.Sin(clockT * 8f)) * 0.1f);
@@ -547,7 +582,7 @@ namespace Bubblewright
             {
                 if (stage.Arena == null) return;
                 float x = boss.Centre.x;
-                int c0 = StageMap.Col(x - HalfLength), c1 = StageMap.Col(x + HalfLength);
+                int c0 = StageMap.Col(x - Half(boss)), c1 = StageMap.Col(x + Half(boss));
                 // The trunks (columns 0-2 and 29-31) are never touched: the grub climbs them.
                 for (int c = Mathf.Max(TrunkCols, c0); c <= Mathf.Min(StageMap.Cols - 1 - TrunkCols, c1); c++)
                     if (stage.Arena.BreakTile(c, HighRow)) boss.Stage.Impact(new Vector2(x, HighRow + 0.5f), 0.25f);
@@ -644,7 +679,7 @@ namespace Bubblewright
                 headTimer = T.burrowHeadOpen;
                 boss.CoreHits = 0;
                 SetCore(boss, "head", true);
-                Lit(boss, boss.Pose == HorizSac || boss.Pose == HorizHead);
+                Lit(boss, ShapeOf(boss) == HorizSac || ShapeOf(boss) == HorizHead);
             }
 
             void TickHead(Boss boss, float k)
@@ -654,15 +689,16 @@ namespace Bubblewright
                 if (headTimer > 0f && boss.CoreHits < T.burrowHitsPerOpening) return;
                 HeadOpen = false;
                 SetCore(boss, "head", false);
-                Lit(boss, boss.Pose == HorizSac || boss.Pose == HorizHead);
+                Lit(boss, ShapeOf(boss) == HorizSac || ShapeOf(boss) == HorizHead);
             }
         }
 
         // ------------------------------------------------------------------ phase 3: sinkhole
 
         /// <summary>
-        /// The floor caves in. It circles in the pit and lunges up through it where dust falls; in the air its head and its
-        /// sac are both open (a harpoon from below meets the lowest end, a shot from above the highest).
+        /// The floor caves in. Down to its last plate, it circles in the pit and leaps out of it where dust falls, in a high
+        /// arc over Wick's column, spraying pebbles from the top; in the air its head and sac are both open, so a harpoon
+        /// from a branch or a ladder under the arc meets a core.
         /// </summary>
         public sealed class Sinkhole : BossPhase
         {
@@ -670,15 +706,18 @@ namespace Bubblewright
 
             State state;
             float timer, s;
-            float x;
-            bool flipped;
+            float fromX, toX;
+            bool fanned;
+            int lastDir = 1;
 
             static Tuning T => Tuning.I;
 
             /// <summary>True once every ground column is a gap.</summary>
             public bool Collapsed { get; private set; }
             public int Lunges { get; private set; }
+            /// <summary>Where the last lunge leaves the pit and where it lands back in it.</summary>
             public float ColumnX { get; private set; } = float.NaN;
+            public float LandX => toX;
             public float FakeX { get; private set; } = float.NaN;
             public bool InAir => state == State.Lunge;
 
@@ -714,12 +753,12 @@ namespace Bubblewright
                 switch (state)
                 {
                     case State.Collapse:
-                        break;
+                    case State.Tell:
+                        break; // a tell's own timer moves it on
                     case State.Under:
+                        boss.Hidden = true;
                         timer -= k;
                         if (timer <= 0f) StartTell(boss, stage);
-                        break;
-                    case State.Tell:
                         break;
                     case State.Lunge:
                         TickLunge(boss, stage, dt * speedScale * boss.HardSpeedScale);
@@ -733,62 +772,81 @@ namespace Bubblewright
                 boss.Tilt = 0f;
             }
 
+            /// <summary>
+            /// It leaves the pit half a span on the middle side of Wick and flies out past him toward the nearer trunk, so it
+            /// comes up away from him and its high glide is over his column. Both ends stay inside the trunks.
+            /// </summary>
             void StartTell(Boss boss, IBossStage stage)
             {
                 state = State.Tell;
-                float lx = Mathf.Clamp(stage.WickBox.center.x + Random.Range(-2.5f, 2.5f), -EdgeX, EdgeX);
-                ColumnX = lx;
-                stage.Telegraph(TellKind.DustColumn, DustAt(lx, 6f), T.burrowLungeTell, () => Burst(boss, lx));
+                float wx = Mathf.Clamp(stage.WickBox.center.x, -EdgeX, EdgeX);
+                int dir = Mathf.Abs(wx) < 2f ? -lastDir : (wx > 0f ? 1 : -1);
+                lastDir = dir;
+                float half = T.burrowLungeSpan * 0.5f;
+                float x0 = Mathf.Clamp(wx - dir * half, -EdgeX, EdgeX);
+                float x1 = Mathf.Clamp(x0 + dir * T.burrowLungeSpan, -EdgeX, EdgeX);
+                ColumnX = x0;
+                fromX = x0;
+                toX = x1;
+                stage.Telegraph(TellKind.DustColumn, DustAt(x0, 6f), T.burrowLungeTell, () => Burst(boss, stage));
                 FakeX = float.NaN;
                 if (!boss.Hard) return;
-                float fake = Mathf.Clamp(-lx, -EdgeX, EdgeX);
-                if (Mathf.Abs(fake - lx) < 4f) fake = lx > 0f ? lx - 6f : lx + 6f;
+                float fake = Mathf.Clamp(x1, -EdgeX, EdgeX);
+                if (Mathf.Abs(fake - x0) < 4f) fake = x0 > 0f ? x0 - 6f : x0 + 6f;
                 FakeX = fake;
                 stage.Telegraph(TellKind.DustColumn, DustAt(fake, 6f), T.burrowFakeTell, () => stage.Puff(new Vector2(fake, 0.4f)));
             }
 
-            void Burst(Boss boss, float lx)
+            void Burst(Boss boss, IBossStage stage)
             {
                 Lunges++;
-                x = lx;
                 s = 0f;
-                flipped = false;
+                fanned = false;
+                int dir = toX >= fromX ? 1 : -1;
                 boss.Hidden = false;
-                SetShape(boss, VertBoth, 1, true);
+                SetShape(boss, HorizSac, dir, true);
                 boss.CoreHits = 0;
                 SetCore(boss, "sac", true);
                 SetCore(boss, "head", true);
-                Lit(boss, false);
-                boss.Tilt = 0f;
-                boss.SetPosition(x, LungeY(0f));
-                boss.EmitCue(BossCue.Emerge, new Vector2(x, 0.5f));
-                boss.Stage.Impact(new Vector2(x, 0f), 0.8f);
+                Lit(boss, true);
+                boss.SetPosition(fromX, LungeY(0f));
+                boss.EmitCue(BossCue.Emerge, new Vector2(fromX, 0.5f));
+                stage.Impact(new Vector2(fromX, 0f), 0.8f);
                 state = State.Lunge;
             }
 
-            static float LungeY(float t) => -HalfLength - 1f + (T.burrowLungePeak + HalfLength + 1f) * 4f * t * (1f - t);
+            /// <summary>
+            /// Centre height t of the way (0 to 1) through a lunge: it shoots up out of the pit, glides high near burrowLungePeak
+            /// for most of the arc, and plunges back (1 - (2t - 1)^4, flatter on top than a parabola).
+            /// </summary>
+            public static float LungeY(float t)
+            {
+                float m = 2f * t - 1f;
+                return -HalfWidth - 0.5f + (T.burrowLungePeak + HalfWidth + 0.5f) * (1f - m * m * m * m);
+            }
 
-            /// <summary>It rises head first, turns over at the top and falls tail first... whichever end is lowest meets Wick's harpoon.</summary>
             void TickLunge(Boss boss, IBossStage stage, float step)
             {
                 s += step / Mathf.Max(0.3f, T.burrowLungeTime);
                 float t = Mathf.Clamp01(s);
-                boss.SetPosition(x, LungeY(t));
-                if (t > 0.5f && !flipped)
+                boss.SetPosition(Mathf.Lerp(fromX, toX, t), LungeY(t));
+                float dx = Mathf.Max(0.5f, Mathf.Abs(toX - fromX));
+                float rise = T.burrowLungePeak + HalfWidth + 0.5f;
+                float m = 2f * t - 1f;
+                boss.Tilt = Mathf.Clamp(Mathf.Atan2(-rise * 8f * m * m * m, dx) * Mathf.Rad2Deg, -70f, 70f);
+                if (t >= 0.5f && !fanned)
                 {
-                    flipped = true;
-                    SetShape(boss, VertBoth, 1, false);
-                    boss.Tilt = 180f;
-                    Lit(boss, false);
+                    fanned = true;
+                    var fan = Patterns.Fan(boss.Centre, stage.WickBox.center, T.bulletSpeed, T.burrowPebbles, T.burrowPebbleSpread);
+                    stage.Fire(fan);
+                    boss.EmitCue(BossCue.Cough, boss.Centre);
                 }
-                if (boss.CoreHits >= T.burrowHitsPerOpening) CloseCores(boss);
-                // Fully below the floor line it is out of sight.
-                boss.Hidden = boss.Centre.y + HalfLength < 0f;
+                if (boss.CoreHits >= T.burrowHitsPerOpening) { CloseCores(boss); Lit(boss, true); }
                 if (s < 1f) return;
                 CloseCores(boss);
                 boss.Hidden = true;
                 boss.Tilt = 0f;
-                boss.EmitCue(BossCue.Dive, new Vector2(x, 0.4f));
+                boss.EmitCue(BossCue.Dive, new Vector2(toX, 0.4f));
                 state = State.Under;
                 timer = T.burrowUnder;
             }

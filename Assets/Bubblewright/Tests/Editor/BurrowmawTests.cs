@@ -389,27 +389,77 @@ namespace Bubblewright.Tests
         }
 
         [Test]
-        public void ALungeIsToldByDustAndBothEndsAreCoresInTheAir()
+        public void ALungeIsToldByDustAndArcsHighOverWickWithBothEndsOpen()
         {
             var boss = Make();
             ToPhase(boss, 2);
             var sink = (Burrowmaw.Sinkhole)boss.Phase;
+            stage.WickBox = new Rect(-9.5f, 4f, 1f, 1.47f); // on the left low branch
             Assert.IsTrue(Run(boss, 5f, () => sink.Collapsed));
             int before = stage.Told.Count;
             Assert.IsTrue(Run(boss, 6f, () => stage.Told.Count > before), "dust falls where it will come up");
             var tell = stage.Told[before];
             Assert.AreEqual(TellKind.DustColumn, tell.kind);
             Assert.GreaterOrEqual(tell.lead, Tuning.I.bossTellMin - 1e-4f);
+            Assert.Greater(Mathf.Abs(tell.area.center.x - Wick.x), 3f, "it comes up away from Wick, not under him");
             Assert.IsTrue(boss.Hidden, "nothing is there while the dust falls");
             Assert.IsTrue(Run(boss, 3f, () => sink.InAir));
             Assert.AreEqual(tell.lead, now - tell.at, Dt * 2f);
             Assert.IsTrue(Sac(boss).Open && Head(boss).Open, "both ends are open");
-            Assert.Greater(Head(boss).World(boss).y, Sac(boss).World(boss).y, "head first on the way up");
 
-            Assert.IsTrue(Run(boss, 3f, () => Head(boss).World(boss).y < Sac(boss).World(boss).y), "it turns over at the top");
-            Assert.IsTrue(Run(boss, 4f, () => !sink.InAir), "and drops back into the pit");
+            // Over Wick's column it is high above his head, and an open core is what a harpoon from there meets.
+            Assert.IsTrue(Run(boss, 3f, () => Mathf.Abs(boss.Centre.x - Wick.x) < 0.3f), "the arc passes over Wick");
+            float bottom = boss.Parts.Where(p => p.Name == "sac" || p.Name == "head" || p.Name == "bark").Min(p => p.World(boss).yMin);
+            Assert.Greater(bottom, stage.WickBox.yMax + 1f, "it clears Wick on his branch");
+            var column = new Rect(Wick.x - 0.1f, stage.WickBox.yMax, 0.2f, 14f - stage.WickBox.yMax);
+            var reached = boss.FirstPartTouching(column);
+            Assert.IsNotNull(reached);
+            Assert.IsTrue(reached.Name == "head" || reached.Name == "sac" || reached.Name == "bark");
+            Assert.IsTrue(Run(boss, 3f, () => !sink.InAir), "and drops back into the pit");
             Assert.IsTrue(boss.Hidden);
         }
+
+        [Test]
+        public void TheHarpoonCanHitALungeFromABranch()
+        {
+            var boss = Make();
+            ToPhase(boss, 2);
+            var sink = (Burrowmaw.Sinkhole)boss.Phase;
+            stage.WickBox = new Rect(6.5f, 4f, 1f, 1.47f); // on the right low branch
+            Assert.IsTrue(Run(boss, 5f, () => sink.Collapsed));
+            int hp = boss.Hp;
+            int landed = 0;
+            Run(boss, 12f, () =>
+            {
+                if (!sink.InAir) return false;
+                var column = new Rect(Wick.x - 0.1f, stage.WickBox.yMax, 0.2f, 14f - stage.WickBox.yMax);
+                if (BossFight.Hit(boss, column, 1, Wick) == HitResult.Damage) landed++;
+                return landed >= 2;
+            });
+            Assert.GreaterOrEqual(landed, 2, "shots from under the arc land");
+            Assert.Less(boss.Hp, hp);
+        }
+
+        [Test]
+        public void ABarkPlateFallsOffAtEveryPhaseBreakSoTheGrubIsShorterEachPhase()
+        {
+            var boss = Make();
+            Assert.AreEqual(3, Burrowmaw.Plates(boss));
+            float Length(Boss b2) { SetFlat(b2); var r = boss.Parts.Where(p => p.Name != null && !p.Name.StartsWith("nut")).Select(p => p.World(boss)); return r.Max(x => x.xMax) - r.Min(x => x.xMin); }
+            float first = Length(boss);
+            Assert.AreEqual(Burrowmaw.HalfLength * 2f, first, 1e-3f);
+            ToPhase(boss, 1);
+            Assert.AreEqual(2, Burrowmaw.Plates(boss));
+            float second = Length(boss);
+            ToPhase(boss, 2);
+            Assert.AreEqual(1, Burrowmaw.Plates(boss));
+            float third = Length(boss);
+            Assert.AreEqual(Burrowmaw.PlateLength, first - second, 1e-3f);
+            Assert.AreEqual(Burrowmaw.PlateLength, second - third, 1e-3f);
+            Assert.AreEqual(Burrowmaw.HorizSac + Burrowmaw.Shapes * 2, boss.Pose, "the art shows one plate");
+        }
+
+        static void SetFlat(Boss boss) => Burrowmaw.SetShape(boss, Burrowmaw.HorizSac, 1, true);
 
         [Test]
         public void OnTheHardRoadALungeShowsAFakeColumnToo()

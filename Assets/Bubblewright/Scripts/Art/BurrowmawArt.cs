@@ -8,9 +8,9 @@ namespace Bubblewright
     /// the Boss Sheet): a giant root grub, segmented bark plates with a pale back band and short thorns, a head with a visor
     /// slit (never an eye) and a glowing sap sac on its tail. A core is a cream disc inside a 1 px ring of the world's accent
     /// when open; closed it is dark steel (the sac) or a bark plate (the head), like the rest of the armour. 1 px ink outline.
-    /// Six sprite sets share one canvas whose pivot is the boss's centre, so each lines up with the parts:
+    /// Six shapes share one canvas whose pivot is the boss's centre, so each lines up with the parts:
     /// 0 flat, sac lit; 1 upright, sac lit; 2 a tail sticking out of a hole, sac lit; 3 flat, head lit; 4 upright, head lit;
-    /// 5 upright, both lit.
+    /// 5 upright, both lit; 6 flat, both lit. Each is painted with 3, 2 and 1 bark plates, since one falls off at every phase break.
     /// </summary>
     public static class BurrowmawArt
     {
@@ -24,29 +24,33 @@ namespace Bubblewright
         public static PlaceholderArt.BossSprites For(Theme theme)
         {
             if (cache.TryGetValue(theme.name, out var cached) && cached.body != null && cached.body.texture != null) return cached;
-            var set = new[]
+            // One set of six shapes for each plate count, three plates first (Boss.Pose = shape + 6 x plates lost).
+            var set = new PlaceholderArt.BossSprites[Burrowmaw.Shapes * Burrowmaw.MaxPlates];
+            for (int lost = 0; lost < Burrowmaw.MaxPlates; lost++)
             {
-                Pose(theme, Burrowmaw.HorizSac, false, true, false),
-                Pose(theme, Burrowmaw.VertSac, true, true, false),
-                Pose(theme, Burrowmaw.TailOut, false, true, false),
-                Pose(theme, Burrowmaw.HorizHead, false, false, true),
-                Pose(theme, Burrowmaw.VertHead, true, false, true),
-                Pose(theme, Burrowmaw.VertBoth, true, true, true),
-            };
+                int plates = Burrowmaw.MaxPlates - lost, o = lost * Burrowmaw.Shapes;
+                set[o + Burrowmaw.HorizSac] = Pose(theme, Burrowmaw.HorizSac, plates, false, true, false);
+                set[o + Burrowmaw.VertSac] = Pose(theme, Burrowmaw.VertSac, plates, true, true, false);
+                set[o + Burrowmaw.TailOut] = Pose(theme, Burrowmaw.TailOut, plates, false, true, false);
+                set[o + Burrowmaw.HorizHead] = Pose(theme, Burrowmaw.HorizHead, plates, false, false, true);
+                set[o + Burrowmaw.VertHead] = Pose(theme, Burrowmaw.VertHead, plates, true, false, true);
+                set[o + Burrowmaw.VertBoth] = Pose(theme, Burrowmaw.VertBoth, plates, true, true, true);
+                set[o + Burrowmaw.HorizBoth] = Pose(theme, Burrowmaw.HorizBoth, plates, false, true, true);
+            }
             var first = set[0];
             first.poses = set;
             cache[theme.name] = first;
             return first;
         }
 
-        static PlaceholderArt.BossSprites Pose(Theme theme, int pose, bool vertical, bool sacLit, bool headLit)
+        static PlaceholderArt.BossSprites Pose(Theme theme, int pose, int plates, bool vertical, bool sacLit, bool headLit)
         {
-            var closed = Paint(theme, pose, vertical, false, false);
-            var opened = Paint(theme, pose, vertical, sacLit, headLit);
+            var closed = Paint(theme, pose, plates, vertical, false, false);
+            var opened = Paint(theme, pose, plates, vertical, sacLit, headLit);
             closed.Outline(Palette.Ink);
             opened.Outline(Palette.Ink);
             var pivot = new Vector2(OriginX, OriginY);
-            string key = $"Burrowmaw_{theme.name}_{pose}";
+            string key = $"Burrowmaw_{theme.name}_{pose}_{plates}";
             return new PlaceholderArt.BossSprites
             {
                 body = closed.ToSprite(key, pivot, Ppu),
@@ -113,7 +117,7 @@ namespace Bubblewright
             }
         }
 
-        static PixelCanvas Paint(Theme theme, int pose, bool vertical, bool sacLit, bool headLit)
+        static PixelCanvas Paint(Theme theme, int pose, int plates, bool vertical, bool sacLit, bool headLit)
         {
             var c = new PixelCanvas(W, H);
             var b = new Brush(c, vertical);
@@ -123,30 +127,37 @@ namespace Bubblewright
                 return c;
             }
 
-            // Tail, back to front: the sac, a taper of bark, then four plates with pale back bands and dark seams.
-            Sac(b, theme, -2.7f, 0f, 0.8f, 0.9f, sacLit);
-            b.Fill(-2.0f, -1.0f, 0.5f, 2.0f, theme.tileShade);
-            b.Fill(-1.9f, -Burrowmaw.HalfWidth, 3.8f, Burrowmaw.HalfWidth * 2f, theme.tileFill);
-            b.Fill(-1.9f, 0.6f, 3.8f, 0.6f, theme.tileCap);
-            b.Fill(-1.9f, -Burrowmaw.HalfWidth, 3.8f, 0.4f, theme.tileShade);
-            for (int i = 0; i < 4; i++) b.Fill(-1.0f + i * 1.0f, -Burrowmaw.HalfWidth, 0.12f, Burrowmaw.HalfWidth * 2f, theme.tileShade);
-            for (int i = 0; i < 3; i++) b.Fill(-1.4f + i * 1.3f, Burrowmaw.HalfWidth, 0.45f, 0.18f, theme.tileShade); // short thorns along the back
-            b.Disc(0.3f, -0.1f, 0.18f, theme.tileShade); // a knot in the bark
+            // Tail, back to front: the sac, then the bark plates with pale back bands and dark seams, then the head.
+            float half = Burrowmaw.PlateLength * plates * 0.5f;
+            float end = Burrowmaw.EndLength, hw = Burrowmaw.HalfWidth;
+            Sac(b, theme, -half - end * 0.5f, 0f, end * 0.5f, 0.9f, sacLit);
+            b.Fill(-half - 0.1f, -1.0f, 0.3f, 2.0f, theme.tileShade);
+            b.Fill(-half, -hw, half * 2f, hw * 2f, theme.tileFill);
+            b.Fill(-half, 0.6f, half * 2f, 0.6f, theme.tileCap);
+            b.Fill(-half, -hw, half * 2f, 0.4f, theme.tileShade);
+            for (int i = 1; i < plates; i++) b.Fill(-half + i * Burrowmaw.PlateLength - 0.06f, -hw, 0.12f, hw * 2f, theme.tileShade);
+            for (int i = 0; i < plates; i++)
+            {
+                float px = -half + i * Burrowmaw.PlateLength;
+                b.Fill(px + 0.4f, hw, 0.45f, 0.18f, theme.tileShade); // a short thorn on each plate's back
+                b.Disc(px + 0.7f, -0.1f, 0.16f, theme.tileShade);      // a knot in the bark
+            }
 
             // The head: a bark plate with a visor slit while the core is shut, a disc in a ring when it is open.
-            b.Fill(1.9f, -1.1f, 1.6f, 2.2f, theme.tileFill);
-            b.Fill(1.9f, 0.5f, 1.6f, 0.6f, theme.tileCap);
-            b.Fill(1.9f, -1.1f, 1.6f, 0.35f, theme.tileShade);
+            b.Fill(half, -1.1f, end, 2.2f, theme.tileFill);
+            b.Fill(half, 0.5f, end, 0.6f, theme.tileCap);
+            b.Fill(half, -1.1f, end, 0.35f, theme.tileShade);
+            float hx = half + end * 0.53f;
             if (headLit)
             {
-                b.Disc(2.75f, -0.1f, 0.62f, RingColour(theme));
-                b.Disc(2.75f, -0.1f, 0.5f, Palette.Cream);
+                b.Disc(hx, -0.1f, 0.62f, RingColour(theme));
+                b.Disc(hx, -0.1f, 0.5f, Palette.Cream);
             }
             else
             {
-                b.Fill(2.2f, -0.15f, 1.0f, 0.3f, theme.skyTop);
-                b.Fill(3.3f, -0.85f, 0.35f, 0.55f, theme.tileShade); // mandibles
-                b.Fill(3.3f, 0.3f, 0.35f, 0.55f, theme.tileShade);
+                b.Fill(half + 0.3f, -0.15f, 1.0f, 0.3f, theme.skyTop);
+                b.Fill(half + end - 0.3f, -0.85f, 0.35f, 0.55f, theme.tileShade); // mandibles
+                b.Fill(half + end - 0.3f, 0.3f, 0.35f, 0.55f, theme.tileShade);
             }
             return c;
         }
