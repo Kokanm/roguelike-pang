@@ -21,14 +21,22 @@ namespace Bubblewright
             public float total, left;
             public Action fire;
             public bool isTell;
+            public bool burrowHole;
+            public bool inPit;
             public SpriteRenderer view;
             public SpriteRenderer edgeA, edgeB; // framing lines / inner core accents
+            public SpriteRenderer[] motes;      // rising dirt/dust motes for ground burrow tells
         }
 
         readonly List<Entry> entries = new List<Entry>();
         readonly Transform parent;
+        readonly Theme theme;
 
-        public Tells(Transform parent) { this.parent = parent; }
+        public Tells(Transform parent, Theme theme = null)
+        {
+            this.parent = parent;
+            this.theme = theme;
+        }
 
         /// <summary>Tells showing right now.</summary>
         public int Active
@@ -73,7 +81,7 @@ namespace Bubblewright
             foreach (var e in due)
             {
                 entries.Remove(e);
-                if (e.view) UnityEngine.Object.Destroy(e.view.gameObject);
+                if (e.view) DestroyView(e.view.gameObject);
                 e.fire?.Invoke();
             }
         }
@@ -81,12 +89,25 @@ namespace Bubblewright
         /// <summary>Drops every tell and pending attack (phase break, boss defeat, new stage).</summary>
         public void Clear()
         {
-            foreach (var e in entries) if (e.view) UnityEngine.Object.Destroy(e.view.gameObject);
+            foreach (var e in entries) if (e.view) DestroyView(e.view.gameObject);
             entries.Clear();
+        }
+
+        static void DestroyView(GameObject go)
+        {
+            if (go == null) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(go);
+            else UnityEngine.Object.DestroyImmediate(go);
         }
 
         void BuildView(Entry e)
         {
+            if (e.kind == TellKind.DustColumn && e.area.yMin <= 0.05f && e.area.height >= 2f)
+            {
+                BuildBurrowView(e);
+                Pulse(e);
+                return;
+            }
             e.view = MakeRectSprite("Tell " + e.kind, parent, Colour(e.kind), 5);
             if (e.kind == TellKind.LitLane)
             {
@@ -99,6 +120,34 @@ namespace Bubblewright
                 e.edgeA = MakeRectSprite("Core", e.view.transform, Palette.Cream, 6);
             }
             Pulse(e);
+        }
+
+        void BuildBurrowView(Entry e)
+        {
+            e.burrowHole = true;
+            e.inPit = Game.Map != null && Game.Map.IsGap(StageMap.Col(e.area.center.x));
+
+            var go = new GameObject("Tell BurrowHole");
+            go.transform.SetParent(parent, false);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = BurrowmawArt.BurrowHole(theme);
+            Sorting.Apply(sr, Layer.FX, 5);
+            Game.ApplySpriteMaterial(sr);
+            sr.enabled = !e.inPit;
+            e.view = sr;
+
+            var moteSprite = BurrowmawArt.DirtMote(theme);
+            e.motes = new SpriteRenderer[5];
+            for (int i = 0; i < e.motes.Length; i++)
+            {
+                var mgo = new GameObject("DirtMote " + i);
+                mgo.transform.SetParent(go.transform, false);
+                var msr = mgo.AddComponent<SpriteRenderer>();
+                msr.sprite = moteSprite;
+                Sorting.Apply(msr, Layer.FX, 6);
+                Game.ApplySpriteMaterial(msr);
+                e.motes[i] = msr;
+            }
         }
 
         static SpriteRenderer MakeRectSprite(string name, Transform parent, Color colour, int order)
@@ -128,6 +177,11 @@ namespace Bubblewright
         static void Pulse(Entry e)
         {
             float progress = 1f - Mathf.Clamp01(e.left / Mathf.Max(0.01f, e.total));
+            if (e.burrowHole)
+            {
+                PulseBurrow(e, progress);
+                return;
+            }
             float eased = Ease.OutQuad(progress);
             float pulse = FeelSettings.ReduceFlash
                 ? 1f
@@ -192,6 +246,57 @@ namespace Bubblewright
                 var ec = (Color)Palette.Cream;
                 ec.a = Mathf.Lerp(0.15f, 0.45f, eased) * pulse;
                 e.edgeA.color = ec;
+            }
+        }
+
+        /// <summary>
+        /// Widening burrow hole + subtle rising dirt/dust motes on the floor (or rising pit dust when the floor has caved in).
+        /// </summary>
+        static void PulseBurrow(Entry e, float progress)
+        {
+            float eased = Ease.OutQuad(progress);
+            float px = 1f / Tuning.I.pixelsPerUnit;
+            float cx = e.area.center.x;
+
+            // Subtle rumble as the breach nears (tamed under ReduceFlash).
+            float rumbleAmp = FeelSettings.ReduceFlash ? 0.35f : 1.0f;
+            float rumble = progress > 0.45f
+                ? Mathf.Round(Mathf.Sin(progress * 44f) * rumbleAmp * (progress - 0.45f) * 2f) * px
+                : 0f;
+
+            float sx = e.inPit ? 1f : Mathf.Lerp(0.28f, 1.04f, eased);
+            float sy = e.inPit ? 1f : Mathf.Lerp(0.22f, 1.00f, eased);
+
+            e.view.transform.position = new Vector3(cx + rumble, 0f, 0f);
+            e.view.transform.localScale = new Vector3(sx, sy, 1f);
+            e.view.enabled = !e.inPit;
+            if (!e.inPit)
+            {
+                var c = Color.white;
+                c.a = Mathf.Lerp(0.55f, 1f, eased);
+                e.view.color = c;
+            }
+
+            if (e.motes == null) return;
+            Vector3 invScale = new Vector3(1f / Mathf.Max(0.05f, sx), 1f / Mathf.Max(0.05f, sy), 1f);
+            float maxRise = e.inPit ? 2.5f : 1.65f;
+            float spread = e.inPit ? 1.05f : 0.85f;
+            for (int i = 0; i < e.motes.Length; i++)
+            {
+                var m = e.motes[i];
+                if (m == null) continue;
+                float cycle = (progress * 1.85f + i * 0.21f) % 1f;
+                float lane = ((i % 2 == 0 ? 1f : -1f) * (0.22f + 0.18f * i)) * spread;
+                float mx = cx + lane * Mathf.Lerp(0.65f, 1.15f, cycle) + Mathf.Sin(cycle * 9f + i * 1.7f) * 0.12f;
+                float my = (e.inPit ? 0.15f : 0.22f) + Ease.OutQuad(cycle) * maxRise * Mathf.Lerp(0.55f, 1f, eased);
+                mx = Mathf.Round(mx / px) * px;
+                my = Mathf.Round(my / px) * px;
+                m.transform.position = new Vector3(mx, my, 0f);
+                m.transform.localScale = invScale;
+                float fade = Mathf.Sin(cycle * Mathf.PI) * Mathf.Lerp(0.35f, 0.85f, eased);
+                var mc = Color.white;
+                mc.a = fade;
+                m.color = mc;
             }
         }
     }

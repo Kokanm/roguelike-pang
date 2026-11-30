@@ -82,6 +82,14 @@ namespace Bubblewright
         public override void BuildParts(Boss boss, bool hard)
         {
             SetShape(boss, HorizSac, 1, true);
+            boss.Visual = new BurrowmawRig(boss);
+        }
+
+        static BurrowmawRig Rig(Boss boss) => boss.Visual as BurrowmawRig;
+
+        public override void TickStagger(Boss boss, float dt)
+        {
+            Rig(boss)?.TickStaggerFall(boss, dt);
         }
 
         /// <summary>Rises out of the floor at the middle in one long leap and lands on its belly (the first thing phase 1 does is dive).</summary>
@@ -97,6 +105,7 @@ namespace Bubblewright
             }
             float t = Mathf.Clamp01((k - hiddenUntil) / (1f - hiddenUntil));
             boss.Tilt = Mathf.Lerp(38f, -38f, t) * (1f - t * t * t);
+            Rig(boss)?.SetAction(BurrowmawAction.IntroArc, t);
             return new Vector2(0f, end.y + Tuning.I.burrowArcPeak * 4f * t * (1f - t));
         }
 
@@ -191,19 +200,28 @@ namespace Bubblewright
         }
 
         /// <summary>
-        /// The phase is over: a bark plate falls off (debris where it was) and the grub lies on the floor, one plate
-        /// shorter, through the stagger.
+        /// The phase is over: a bark plate detaches and tumbles off, and the grub falls under gravity from wherever it
+        /// currently is down to the floor (intangible with no hitbox while falling and laying stunned through the stagger).
         /// </summary>
-        static void ShedPlate(Boss boss, float x)
+        static void ShedPlate(Boss boss, float fallbackX)
         {
             int plates = Mathf.Clamp(MaxPlates - (boss.PhaseIndex + 1), 1, MaxPlates);
-            x = Mathf.Clamp(x, -EdgeX, EdgeX);
+            bool wasHidden = boss.Hidden;
+            bool wasTailOut = ShapeOf(boss) == TailOut;
+            float startX = Mathf.Clamp(wasHidden ? fallbackX : boss.Centre.x, -EdgeX, EdgeX);
+            float startY = wasHidden ? HalfWidth + 0.15f : Mathf.Max(HalfWidth, boss.Centre.y);
+            int dir = boss.Flip ? -1 : 1;
+
             boss.Hidden = false;
+            boss.Intangible = true;
             boss.Tilt = 0f;
-            SetShape(boss, HorizSac, 1, true, plates);
-            boss.SetPosition(x, HalfWidth);
-            boss.PopVisual(new Vector2(1.18f, 0.84f), 0.24f);
-            boss.Stage?.Impact(new Vector2(x, HalfWidth), 0.9f);
+            SetShape(boss, HorizSac, dir, true, plates);
+            boss.SetPosition(startX, startY);
+            boss.PopVisual(new Vector2(1.16f, 0.86f), 0.20f);
+
+            var rig = Rig(boss);
+            rig?.TriggerPlateShed(new Vector2(startX, startY), dir);
+            rig?.BeginStaggerFall(startX, startY, poppedOutOfHole: wasHidden || wasTailOut || startY <= TailY + 0.6f);
         }
 
         static void CloseCores(Boss boss)
@@ -243,6 +261,8 @@ namespace Bubblewright
 
             public override void Enter(Boss boss)
             {
+                boss.Intangible = false;
+                Rig(boss)?.EndStaggerFall();
                 boss.ClearAnticipate();
                 boss.Tilt = 0f;
                 CloseCores(boss);
@@ -295,7 +315,6 @@ namespace Bubblewright
             {
                 CloseCores(boss);
                 boss.Tilt = 0f;
-                boss.Hidden = false;
                 ShedPlate(boss, float.IsNaN(toX) ? 0f : toX);
             }
 
@@ -332,6 +351,7 @@ namespace Bubblewright
                 boss.PopVisual(new Vector2(0.82f, 1.22f), 0.22f);
                 boss.EmitCue(BossCue.Emerge, new Vector2(x0, 0.5f));
                 boss.Stage.Impact(new Vector2(x0, 0f), 0.7f);
+                Rig(boss)?.SetAction(BurrowmawAction.Arc, 0f);
                 state = State.Arc;
             }
 
@@ -345,6 +365,7 @@ namespace Bubblewright
                 boss.SetPosition(x, y);
                 float dx = Mathf.Max(0.5f, Mathf.Abs(toX - fromX));
                 boss.Tilt = Mathf.Clamp(Mathf.Atan2(T.burrowArcPeak * 4f * (1f - 2f * s), dx) * Mathf.Rad2Deg, -50f, 50f);
+                Rig(boss)?.SetAction(BurrowmawAction.Arc, s);
                 bool descending = s > 0.5f;
                 SetCore(boss, "sac", descending);
                 if (descending && !fanned)
@@ -354,6 +375,7 @@ namespace Bubblewright
                     Pebbles += fan.Length;
                     stage.Fire(fan);
                     boss.EmitCue(BossCue.Cough, boss.Centre);
+                    Rig(boss)?.TriggerCough();
                 }
                 if (u < 1f) return;
                 Land(boss, stage);
@@ -371,6 +393,7 @@ namespace Bubblewright
                 Lit(boss, true);
                 boss.PopVisual(new Vector2(1.15f, 0.85f), 0.2f);
                 stage.Impact(new Vector2(toX, 0f), 0.7f);
+                Rig(boss)?.SetAction(BurrowmawAction.TailOut, 0f);
                 timer = T.burrowSacTime;
                 state = State.Exposed;
             }
@@ -399,7 +422,7 @@ namespace Bubblewright
 
             readonly Nut[] nuts = new Nut[NutX.Length];
             State state;
-            float timer, podClock, headTimer, clockT;
+            float timer, podClock, headTimer, clockT, crawlTellElapsed, crawlTellTotal;
             int side = -1;      // the trunk it climbs: -1 left, +1 right
             int crawlDir = 1;
             bool tellGiven;
@@ -420,6 +443,8 @@ namespace Bubblewright
 
             public override void Enter(Boss boss)
             {
+                boss.Intangible = false;
+                Rig(boss)?.EndStaggerFall();
                 CloseCores(boss);
                 boss.ClearAnticipate();
                 boss.Tilt = 0f;
@@ -493,9 +518,12 @@ namespace Bubblewright
                     case State.ClimbUp:
                         boss.SetPosition(TrunkSideX, Mathf.Min(CrawlY, boss.Centre.y + T.burrowClimbSpeed * move));
                         boss.Tilt = 0f;
+                        Rig(boss)?.SetAction(BurrowmawAction.ClimbUp);
                         if (boss.Centre.y >= CrawlY - 1e-3f) StartCrawlTell(boss, stage);
                         break;
                     case State.CrawlTell:
+                        crawlTellElapsed += dt;
+                        Rig(boss)?.SetAction(BurrowmawAction.CrawlTell, crawlTellElapsed / Mathf.Max(0.05f, crawlTellTotal));
                         break; // the tell's own timer starts the crawl
                     case State.Crawl:
                         TickCrawl(boss, stage, move, k);
@@ -503,6 +531,7 @@ namespace Bubblewright
                     case State.ClimbDown:
                         float y = Mathf.Max(Half(boss), boss.Centre.y - T.burrowClimbSpeed * move);
                         boss.SetPosition(-side * TrunkX, y);
+                        Rig(boss)?.SetAction(BurrowmawAction.ClimbDown);
                         if (y <= Half(boss) + 1e-3f)
                         {
                             boss.Stage.Puff(new Vector2(-side * TrunkX, 0.3f));
@@ -519,7 +548,6 @@ namespace Bubblewright
                 CloseCores(boss);
                 HeadOpen = false;
                 boss.Tilt = 0f;
-                boss.Hidden = false;
                 foreach (var nut in nuts)
                 {
                     if (nut?.part != null) boss.RemovePart(nut.part);
@@ -539,6 +567,7 @@ namespace Bubblewright
                 boss.EmitCue(BossCue.Emerge, new Vector2(TrunkSideX, 0.5f));
                 boss.Stage.Impact(new Vector2(TrunkSideX, 0f), 0.6f);
                 crawlDir = -side;
+                Rig(boss)?.SetAction(BurrowmawAction.ClimbUp);
                 state = State.ClimbUp;
             }
 
@@ -546,15 +575,18 @@ namespace Bubblewright
             void StartCrawlTell(Boss boss, IBossStage stage)
             {
                 state = State.CrawlTell;
+                crawlTellElapsed = 0f;
                 SetShape(boss, HorizSac, crawlDir, true);
                 boss.SetPosition(side * (13f - Half(boss) - 0.2f), CrawlY);
                 var lane = new Rect(-13f, HighRow, 26f, 0.5f);
-                stage.Telegraph(TellKind.RedShadow, lane, T.burrowCrawlTell, () =>
+                crawlTellTotal = stage.Telegraph(TellKind.RedShadow, lane, T.burrowCrawlTell, () =>
                 {
                     state = State.Crawl;
                     podClock = T.burrowPodEvery * 0.5f;
                     boss.EmitCue(BossCue.Step, boss.Centre);
+                    Rig(boss)?.SetAction(BurrowmawAction.Crawl);
                 });
+                Rig(boss)?.SetAction(BurrowmawAction.CrawlTell, 0f);
             }
 
             /// <summary>The grub crawls to the far trunk, breaking the branch tiles under its body as it goes.</summary>
@@ -566,6 +598,7 @@ namespace Bubblewright
                 x = done ? crawlDir * limit : x;
                 boss.SetPosition(x, CrawlY + Mathf.Abs(Mathf.Sin(clockT * 8f)) * 0.1f);
                 boss.Tilt = Mathf.Sin(clockT * 6f) * 2.5f;
+                Rig(boss)?.SetAction(BurrowmawAction.Crawl);
                 BreakUnder(boss, stage);
                 podClock -= k;
                 if (podClock <= 0f)
@@ -611,6 +644,7 @@ namespace Bubblewright
                     stage.Fire(new[] { pod });
                 });
                 boss.EmitCue(BossCue.Cough, from);
+                Rig(boss)?.TriggerCough();
             }
 
             void BurstPod(IBossStage stage, Vector2 at)
@@ -723,6 +757,8 @@ namespace Bubblewright
 
             public override void Enter(Boss boss)
             {
+                boss.Intangible = false;
+                Rig(boss)?.EndStaggerFall();
                 CloseCores(boss);
                 boss.ClearAnticipate();
                 boss.Tilt = 0f;
@@ -812,6 +848,7 @@ namespace Bubblewright
                 boss.SetPosition(fromX, LungeY(0f));
                 boss.EmitCue(BossCue.Emerge, new Vector2(fromX, 0.5f));
                 stage.Impact(new Vector2(fromX, 0f), 0.8f);
+                Rig(boss)?.SetAction(BurrowmawAction.Lunge, 0f);
                 state = State.Lunge;
             }
 
@@ -834,12 +871,14 @@ namespace Bubblewright
                 float rise = T.burrowLungePeak + HalfWidth + 0.5f;
                 float m = 2f * t - 1f;
                 boss.Tilt = Mathf.Clamp(Mathf.Atan2(-rise * 8f * m * m * m, dx) * Mathf.Rad2Deg, -70f, 70f);
+                Rig(boss)?.SetAction(BurrowmawAction.Lunge, t);
                 if (t >= 0.5f && !fanned)
                 {
                     fanned = true;
                     var fan = Patterns.Fan(boss.Centre, stage.WickBox.center, T.bulletSpeed, T.burrowPebbles, T.burrowPebbleSpread);
                     stage.Fire(fan);
                     boss.EmitCue(BossCue.Cough, boss.Centre);
+                    Rig(boss)?.TriggerCough();
                 }
                 if (boss.CoreHits >= T.burrowHitsPerOpening) { CloseCores(boss); Lit(boss, true); }
                 if (s < 1f) return;

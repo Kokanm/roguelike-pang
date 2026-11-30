@@ -509,5 +509,73 @@ namespace Bubblewright.Tests
             var body = new Rect(def.StartSpot.Value - def.Size * 0.5f, def.Size);
             Assert.IsFalse(map.OverlapsSolid(body));
         }
+
+        // ------------------------------------------------------------------ game feel, fall, hitbox & rig
+
+        [Test]
+        public void PhaseBreakFromHighBranchesFallsUnderGravityAndHasNoHitboxWhileStaggering()
+        {
+            var boss = Make();
+            ToPhase(boss, 1);
+            var strangle = (Burrowmaw.Strangle)boss.Phase;
+            Assert.IsTrue(Run(boss, 20f, () => strangle.Crawling), "reaches the high branches");
+            float startY = boss.Centre.y;
+            Assert.Greater(startY, Burrowmaw.HalfWidth + 5f, "high off the ground");
+
+            boss.Damage(boss.PhaseHp);
+            Run(boss, Dt, () => false);
+            Assert.IsTrue(boss.Staggering, "staggers on phase break");
+            Assert.Greater(boss.Centre.y, startY - 1f, "falls from where it was instead of teleporting to the floor");
+            Assert.IsTrue(boss.Intangible, "no hitbox while falling");
+            Assert.IsFalse(boss.ContactWith(Around(boss.Centre)), "does not hurt Wick while falling");
+            Assert.AreEqual(HitResult.Miss, BossFight.Hit(boss, Around(boss.Centre), 1, boss.Centre), "shots pass through while falling");
+
+            var rig = boss.Visual as BurrowmawRig;
+            Assert.IsNotNull(rig);
+            Assert.IsTrue(rig.PlateShedActive, "a detached bark plate tumbles off");
+
+            Assert.IsTrue(Run(boss, 2f, () => rig.StaggerFallLanded), "lands on the floor during the stagger");
+            Assert.AreEqual(Burrowmaw.HalfWidth, boss.Centre.y, 1e-2f, "settles on the floor");
+            Assert.IsTrue(boss.Intangible, "still has no hitbox while laying stunned on the floor");
+            Assert.IsFalse(boss.ContactWith(Around(boss.Centre)), "safe to walk past while stunned on the floor");
+            Assert.AreEqual(HitResult.Miss, BossFight.Hit(boss, Around(boss.Centre), 1, boss.Centre), "harpoons pass through while stunned");
+
+            Assert.IsTrue(Run(boss, 2f, () => !boss.Staggering), "stagger finishes");
+            Assert.IsFalse(boss.Intangible, "hitbox returns for the next phase");
+        }
+
+        [Test]
+        public void BurrowmawRigAnimatesMechanicalWormSegmentsWhileCrawling()
+        {
+            var boss = Make();
+            var rig = boss.Visual as BurrowmawRig;
+            Assert.IsNotNull(rig);
+            Assert.IsTrue(boss.VisualReplacesBody);
+
+            ToPhase(boss, 1);
+            var strangle = (Burrowmaw.Strangle)boss.Phase;
+            Assert.IsTrue(Run(boss, 20f, () => strangle.Crawling));
+            Assert.AreEqual(Burrowmaw.Plates(boss) + 2, rig.SegmentCount, "sac + remaining plates + head");
+
+            Vector2 first = rig.GetSegmentOffset(1);
+            Run(boss, 0.16f, () => false);
+            Vector2 later = rig.GetSegmentOffset(1);
+            Assert.Greater(Vector2.Distance(first, later), 0.02f, "segments visibly wiggle like a mechanical worm");
+        }
+
+        [Test]
+        public void GroundBreachTellRendersBurrowHoleAndDirtMotes()
+        {
+            var tells = new Tells(root.transform, Themes.ForWorld(2));
+            tells.Add(TellKind.DustColumn, new Rect(-1.4f, 0f, 2.8f, 3.5f), 1f, () => { });
+            var hole = root.transform.Find("Tell BurrowHole");
+            Assert.IsNotNull(hole, "burrow hole visual is created for ground breach tells");
+            var sr = hole.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(sr);
+            Assert.IsTrue(sr.enabled);
+            StringAssert.Contains("Burrowmaw_Hole_", sr.sprite.name);
+            Assert.GreaterOrEqual(hole.childCount, 4, "rising dirt motes accompany the hole");
+            tells.Clear();
+        }
     }
 }

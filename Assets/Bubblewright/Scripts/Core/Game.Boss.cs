@@ -51,7 +51,7 @@ namespace Bubblewright
             boss.OnShoot = FireBullet;
             boss.OnBouncy = FireBouncy;
             boss.OnBalloon = ReleaseBalloon;
-            tells = new Tells(world);
+            tells = new Tells(world, CurrentTheme);
             boss.Stage = new BossStageHost(this);
             bossBarTrail = new float[boss.Phases.Count];
             for (int i = 0; i < bossBarTrail.Length; i++) bossBarTrail[i] = 1f;

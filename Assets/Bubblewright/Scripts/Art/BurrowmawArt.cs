@@ -20,6 +20,9 @@ namespace Bubblewright
 
         static readonly Dictionary<string, PlaceholderArt.BossSprites> cache = new Dictionary<string, PlaceholderArt.BossSprites>();
         static readonly Dictionary<string, Sprite> nutCache = new Dictionary<string, Sprite>();
+        static readonly Dictionary<string, Sprite> holeCache = new Dictionary<string, Sprite>();
+        static readonly Dictionary<string, Sprite> moteCache = new Dictionary<string, Sprite>();
+        static readonly Dictionary<string, Sprite> plateCache = new Dictionary<string, Sprite>();
 
         public static PlaceholderArt.BossSprites For(Theme theme)
         {
@@ -189,6 +192,93 @@ namespace Bubblewright
             c.Outline(Palette.Ink);
             var sprite = c.ToSprite("Burrowmaw_Nut_" + theme.name, new Vector2(8f, 8f), Ppu);
             nutCache[theme.name] = sprite;
+            return sprite;
+        }
+
+        /// <summary>
+        /// A burrow hole in the ground with upturned soil lips and loose earth clods: pivot sits on the floor line (y = 0)
+        /// so scaling it opens a hole right out of the soil instead of a floating rectangle.
+        /// </summary>
+        public static Sprite BurrowHole(Theme theme)
+        {
+            string key = theme != null ? theme.name : "default";
+            if (holeCache.TryGetValue(key, out var cached) && cached != null && cached.texture != null) return cached;
+            var fill = theme != null ? theme.tileFill : Palette.SteelDark;
+            var cap = theme != null ? theme.tileCap : Palette.Steel;
+            var shade = theme != null ? theme.tileShade : Palette.Deep;
+
+            const int w = 48, h = 18;
+            var c = new PixelCanvas(w, h);
+            // Back soil rim (upturned mound behind the pit).
+            c.Ellipse(24f, 6.5f, 18f, 4.5f, shade);
+            c.Ellipse(24f, 7.2f, 15.5f, 3.6f, fill);
+            // Dark burrow opening in the centre.
+            c.Ellipse(24f, 5.2f, 12.5f, 3.2f, Palette.Ink);
+            c.Ellipse(24f, 4.8f, 10.0f, 2.2f, Palette.Deep);
+            // Loose upturned earth clods along the left and right lips.
+            c.Circle(10f, 7.5f, 3.0f, fill);
+            c.Circle(10f, 8.2f, 1.8f, cap);
+            c.Circle(38f, 7.5f, 3.0f, fill);
+            c.Circle(38f, 8.2f, 1.8f, cap);
+            c.Circle(16f, 9.2f, 2.1f, fill);
+            c.Circle(16f, 9.7f, 1.2f, cap);
+            c.Circle(32f, 9.2f, 2.1f, fill);
+            c.Circle(32f, 9.7f, 1.2f, cap);
+            // Front lip shadow so the hole reads recessed into the ground.
+            c.Ellipse(24f, 3.0f, 14f, 1.4f, shade);
+            c.Rect(14, 2, 20, 1, fill);
+            c.Outline(Palette.Ink);
+
+            var sprite = c.ToSprite("Burrowmaw_Hole_" + key, new Vector2(w * 0.5f, 3f), Ppu);
+            holeCache[key] = sprite;
+            return sprite;
+        }
+
+        /// <summary>Small pixel dirt/dust mote rising out of a burrow hole tell.</summary>
+        public static Sprite DirtMote(Theme theme)
+        {
+            string key = theme != null ? theme.name : "default";
+            if (moteCache.TryGetValue(key, out var cached) && cached != null && cached.texture != null) return cached;
+            var cap = theme != null ? theme.tileCap : Palette.Cream;
+            var fill = theme != null ? theme.tileFill : Palette.Steel;
+
+            var c = new PixelCanvas(6, 6);
+            c.Rect(2, 2, 2, 2, cap);
+            c.Set(1, 2, fill);
+            c.Set(4, 3, fill);
+            c.Set(2, 1, fill);
+            c.Outline(Palette.Ink);
+
+            var sprite = c.ToSprite("Burrowmaw_Mote_" + key, new Vector2(3f, 3f), Ppu);
+            moteCache[key] = sprite;
+            return sprite;
+        }
+
+        /// <summary>One detached bark-and-steel armour plate that tumbles off Burrowmaw at a phase break.</summary>
+        public static Sprite LoosePlate(Theme theme)
+        {
+            string key = theme != null ? theme.name : "default";
+            if (plateCache.TryGetValue(key, out var cached) && cached != null && cached.texture != null) return cached;
+            var fill = theme != null ? theme.tileFill : Palette.SteelDark;
+            var cap = theme != null ? theme.tileCap : Palette.Steel;
+            var shade = theme != null ? theme.tileShade : Palette.Deep;
+
+            const int w = 26, h = 42;
+            var c = new PixelCanvas(w, h);
+            c.Rect(4, 5, 18, 30, fill);
+            c.Rect(4, 27, 18, 8, cap);
+            c.Rect(4, 5, 18, 6, shade);
+            // Steel band + rivet down the plate middle.
+            c.Rect(11, 6, 4, 28, Palette.SteelDark);
+            c.Rect(12, 7, 2, 26, Palette.Steel);
+            c.Circle(13f, 20f, 2f, Palette.SteelLight);
+            // Dorsal thorn on top.
+            c.Rect(10, 35, 6, 4, shade);
+            c.Rect(11, 36, 4, 2, cap);
+            c.Outline(Palette.Ink);
+
+            var sprite = c.ToSprite("Burrowmaw_LoosePlate_" + key, new Vector2(w * 0.5f, h * 0.5f), Ppu);
+            plateCache[key] = sprite;
             return sprite;
         }
     }
