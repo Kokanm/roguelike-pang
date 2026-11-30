@@ -84,9 +84,9 @@ namespace Bubblewright
             var b = go.AddComponent<Bullet>();
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            // Over every bubble. The Bubbles layer is above the Stage layer, so a bullet falling through the floor
-            // is drawn in front of the ground strip.
-            Sorting.Apply(sr, Layer.Bubbles, 20);
+            // Over every bubble and boss body (bosses sit at 50..53), under Wick (Layer.Player) and FX,
+            // so enemy bullets are never hidden behind a boss sprite.
+            Sorting.Apply(sr, Layer.Bubbles, 65);
             Game.ApplySpriteMaterial(sr);
             return b;
         }

@@ -505,10 +505,10 @@ namespace Bubblewright
         public float sootChargeHeight = 2f;
 
         [Header("Boss: Sandglass")]
-        [Tooltip("Cutting both counterweight chains within this many seconds of each other flips the Sandglass; one chain alone is tied up again when the time runs out.")]
-        public float glassChainWindow = 3f;
+        [Tooltip("Phase 1 beat 3: cutting both platform chains within this many seconds flips the Sandglass; one chain alone is tied up again when the time runs out.")]
+        public float glassChainWindow = 7f;
         [Tooltip("The same window on the hard road.")]
-        public float glassChainWindowHard = 1.5f;
+        public float glassChainWindowHard = 5f;
         [Tooltip("Seconds the Sandglass lies stunned with its neck valve open after a flip, and the seconds a flip adds to the storm clock.")]
         public float glassFlipStun = 5f;
         public float glassFlipBonus = 20f;
@@ -516,6 +516,9 @@ namespace Bubblewright
         public float glassDuneGrowTime = 5f;
         public int glassDuneRows = 2;
         public float glassDuneDrain = 0.9f;
+        [Tooltip("Phase 1: pendulum tilt (degrees) and horizontal swing (units) when one counterweight chain is cut.")]
+        public float glassSwingAngle = 28f;
+        public float glassSwingShift = 2.2f;
         [Tooltip("Its spiral: edge glow this long, then glassVolleyWaves rings of arms (4, 6 on the hard road) turned glassVolleyStep degrees apart, glassVolleyGap seconds apart; then a rest.")]
         public float glassVolleyTell = 0.6f;
         public int glassVolleyWaves = 3;
@@ -525,29 +528,38 @@ namespace Bubblewright
         public int glassSpiralArms = 4;
         public int glassSpiralArmsHard = 6;
         public float glassSpiralSpeed = 3.2f;
-        [Tooltip("Phase 2: seconds for one full turn; the valve faces the floor within glassFlatWindow degrees of lying flat (twice a turn).")]
-        public float glassSpinPeriod = 12f;
+        [Tooltip("Phase 2: seconds for one full turn (excluding flat pauses), seconds it ratchets & locks flat with shutters open, and the valve window.")]
+        public float glassSpinPeriod = 9f;
+        public float glassFlatPause = 2.6f;
+        public float glassFlatPauseHard = 2.0f;
         public float glassFlatWindow = 30f;
         [Tooltip("Phase 2: how far it drifts from the middle, how long a drift takes there and back, its middle height and its bob.")]
         public float glassDriftX = 8f;
         public float glassDriftPeriod = 9f;
-        public float glassDriftY = 8.6f;
-        public float glassDriftBob = 0.7f;
-        [Tooltip("Phase 2: every quarter turn it drops a sand block this many tiles wide that sticks and crumbles after this many seconds.")]
+        public float glassDriftY = 9.2f;
+        public float glassDriftBob = 0.6f;
+        [Tooltip("Phase 2: every quarter turn it telegraphs and drops a sand block this many tiles wide that sticks and crumbles after this many seconds.")]
         public int glassBlockWidth = 2;
         public float glassBlockLife = 5f;
-        [Tooltip("Phase 3: the scarab's speed along the floor and walls, along the ceiling, its rest and the glow before each lap.")]
+        public float glassBlockTell = 0.55f;
+        [Tooltip("Phase 3: the scarab's speed along the floor and walls, along the ceiling, its rest and the glow before each move.")]
         public float glassScarabSpeed = 9f;
-        public float glassScarabCeilingSpeed = 6f;
-        public float glassScarabRest = 1f;
-        public float glassScarabTell = 0.7f;
+        public float glassScarabCeilingSpeed = 6.5f;
+        public float glassScarabRest = 0.75f;
+        public float glassScarabTell = 0.6f;
+        [Tooltip("Phase 3: diagonal pounce and wall-to-wall dash speed, telegraph lead, recovery pause, and erratic floor hop height and tell.")]
+        public float glassPounceSpeed = 14.5f;
+        public float glassPounceTell = 0.6f;
+        public float glassPounceRecover = 0.55f;
+        public float glassHopHeight = 2.6f;
+        public float glassHopTell = 0.5f;
         [Tooltip("Phase 3: a glass shard drops this often while it is on the ceiling, this fast; a platform it runs over cracks and is gone after glassCrack seconds.")]
         public float glassShardEvery = 0.5f;
         public float glassShardSpeed = 4.5f;
         public float glassCrack = 1.2f;
-        [Tooltip("Phase 3, hard road: once a lap it stops on the ceiling for this long, then runs back this far before it goes on.")]
-        public float glassTurnBackPause = 0.6f;
-        public float glassTurnBackDist = 7f;
+        [Tooltip("Phase 3: pause before reversing direction on a feint, and how far it darts back.")]
+        public float glassTurnBackPause = 0.55f;
+        public float glassTurnBackDist = 6.5f;
 
         [Header("Boss: Burrowmaw")]
         [Tooltip("Dust column on the floor this long before it breaches (never under bossTellMin). A fake column on the hard road shows a little shorter.")]
