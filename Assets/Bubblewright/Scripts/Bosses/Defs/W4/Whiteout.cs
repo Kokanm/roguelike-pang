@@ -9,15 +9,17 @@ namespace Bubblewright
     /// on the back of its turret hurts it; the front, the treads and everything else are armour. It faces the way it drives,
     /// so the reactor is always at the back.
     ///
-    /// Phase 1, Assault (8): it crashes in, crosses the whole floor crushing every tile in the rows its hull fills (the low
-    /// ledges), and comes back from either side after an edge glow. Its turret fires frost shells in pairs (each leaves an ice
-    /// block where it lands). The reactor is open while it crosses; Wick drops into a window of the gallery and shoots down
-    /// as it passes beneath. Phase 2, Siege (10): it anchors at the right wall and drops three coolant pods in front of it. A
-    /// freeze beam follows Wick's height across the room, stopping at the first pod or tile and leaving ice blocks that melt
-    /// after 10 s; a pod the beam rests on long enough freezes and cracks. Slow homing ice missiles. With all three cracked
-    /// the reactor overheats and opens for 4 s. Phase 3, Overdrive (10): it races end to end faster each pass, spraying a
-    /// spiral from the turret, turning the floor under its treads to ice; at each end it vents a column of heat straight up from
-    /// its exhaust while the reactor stays open: shoot from beside the exhaust, never over it.
+    /// Phase 1, Assault (8): it crashes in under Wick, who starts up on the gallery, and crosses the whole floor crushing
+    /// every tile in the rows its hull fills (the low ledges); it comes back from either side after an edge glow. Once each
+    /// crossing it brakes for 2.2 s with the reactor right under a window of the gallery. Its turret lobs frost shells in
+    /// pairs at wherever Wick stands, the gallery included (each leaves an ice block). The reactor is open while it crosses.
+    /// Phase 2, Siege (10): it backs into the right wall, rear to the room, with the reactor under the window beside the
+    /// ladder top, and drops three coolant pods on the floor in front of its rear projector. A freeze beam follows Wick's
+    /// height, stops at the first pod or tile and leaves ice blocks that melt after 10 s; a pod the beam rests on long enough
+    /// freezes and cracks. Slow homing ice missiles. With all three cracked the reactor overheats and opens for 6 s: up the
+    /// ladder and down through the window. Phase 3, Overdrive (10): it races end to end faster each pass, spraying a spiral
+    /// from the turret, keeping the floor icy; at each end it vents a column of heat straight up from its exhaust while the
+    /// reactor stays open: shoot from beside the exhaust, never over it.
     /// </summary>
     [Preserve]
     public sealed class Whiteout : BossDef
@@ -29,9 +31,9 @@ namespace Bubblewright
         public const float HalfHeight = 3.6f;
 
         /// <summary>The reactor's centre and size, the exhaust's top and the turret's middle, facing left.</summary>
-        public static readonly Vector2 ReactorLocal = new Vector2(5.33f, 1.9f);
-        public static readonly Vector2 ReactorSize = new Vector2(1.2f, 1.4f);
-        public static readonly Vector2 ExhaustLocal = new Vector2(6.4f, 2.45f);
+        public static readonly Vector2 ReactorLocal = new Vector2(5.2f, 1.9f);
+        public static readonly Vector2 ReactorSize = new Vector2(1.8f, 1.4f);
+        public static readonly Vector2 ExhaustLocal = new Vector2(6.9f, 2.45f);
         public static readonly Vector2 TurretLocal = new Vector2(1.5f, 1.7f);
         /// <summary>The front end of the cannon (the beam's start) and the missile pod's middle, facing left.</summary>
         public static readonly Vector2 MuzzleLocal = new Vector2(-HalfLength, 1.9f);
@@ -49,10 +51,12 @@ namespace Bubblewright
         public override bool ContactFromParts => true;
         public override PlaceholderArt.BossSprites Sprites(Theme theme) => WhiteoutArt.For(theme);
 
-        /// <summary>The reactor positions Wick must be able to shoot at: where it parks in phase 2 and at the two ends of phase 3.</summary>
+        /// <summary>
+        /// The reactor positions Wick must be able to shoot at: at the two ends of phase 3, and backed into the right wall in
+        /// phase 2 (the same spot as the right end).
+        /// </summary>
         public override IReadOnlyList<Vector2> CoreSpots => new[]
         {
-            ReactorWorld(Tuning.I.whiteoutAnchorX, false),
             ReactorWorld(-Tuning.I.HalfWidth + HalfLength, false),
             ReactorWorld(Tuning.I.HalfWidth - HalfLength, true),
         };
@@ -89,6 +93,9 @@ namespace Bubblewright
         public static Vector2 Turret(Boss boss) => boss.Centre + Mirror(TurretLocal, boss.Flip);
         public static Vector2 Muzzle(Boss boss) => boss.Centre + Mirror(MuzzleLocal, boss.Flip);
         public static Vector2 PodLauncher(Boss boss) => boss.Centre + Mirror(PodLauncherLocal, boss.Flip);
+        /// <summary>The freeze projector on its rear (phase 2 backs into the wall, so the beam goes out into the room) and the way the beam goes.</summary>
+        public static Vector2 BeamOrigin(Boss boss) => boss.Centre + Mirror(new Vector2(HalfLength, 1.0f), boss.Flip);
+        public static int BeamDir(Boss boss) => boss.Flip ? -1 : 1;
 
         /// <summary>
         /// Gives the boss its parts facing left or right. The reactor is always the first part, so a shot that touches it and
@@ -102,7 +109,7 @@ namespace Bubblewright
             boss.Flip = faceRight;
             reactor.Local = Local(ReactorLocal.x - ReactorSize.x * 0.5f, ReactorLocal.y - ReactorSize.y * 0.5f, ReactorSize.x, ReactorSize.y, faceRight);
             boss.AddPart(reactor);
-            boss.AddPart(new BossPart { Name = "turret", Local = Local(-1.6f, 0.6f, 6.3f, 2.0f, faceRight) });
+            boss.AddPart(new BossPart { Name = "turret", Local = Local(-1.6f, 0.6f, 5.9f, 2.0f, faceRight) });
             boss.AddPart(new BossPart { Name = "pod", Local = Local(2.2f, 2.6f, 2.6f, 0.8f, faceRight) });
             boss.AddPart(new BossPart { Name = "cannon", Local = Local(-HalfLength, 1.1f, 6.4f, 1.2f, faceRight) });
             boss.AddPart(new BossPart { Name = "hull", Local = Local(-7.4f, -2.0f, 15.0f, 2.6f, faceRight) });
@@ -220,11 +227,11 @@ namespace Bubblewright
         public static bool BlastHurts(Vector2 exhaustTop, Rect box) =>
             Bullet.Flight.FromLaunch(ExhaustBlast(exhaustTop)).Overlaps(box);
 
-        /// <summary>A frost shell lobbed from the muzzle that comes down at x on the floor and leaves an ice block there.</summary>
-        static Launch FrostShell(Boss boss, float x)
+        /// <summary>A frost shell lobbed from the muzzle that comes down at (x, y), on the floor or up on the gallery, and leaves an ice block there.</summary>
+        static Launch FrostShell(Boss boss, float x, float y)
         {
             var stage = boss.Stage;
-            return Patterns.ArcingShell(Muzzle(boss), new Vector2(x, 0.4f), at =>
+            return Patterns.ArcingShell(Muzzle(boss), new Vector2(x, y), at =>
             {
                 var arena = stage?.Arena;
                 if (arena == null) return;
@@ -241,13 +248,14 @@ namespace Bubblewright
             var stage = boss.Stage;
             if (stage == null) return;
             float x = stage.WickBox.center.x;
+            float feet = Mathf.Max(0f, stage.WickBox.yMin); // wherever he stands: the floor, a ledge or the gallery
             float half = Tuning.I.whiteoutShellSpread * 0.5f;
             float edge = Tuning.I.HalfWidth - 0.8f;
             foreach (float landing in new[] { Mathf.Clamp(x - half, -edge, edge), Mathf.Clamp(x + half, -edge, edge) })
             {
                 float at = landing;
-                stage.Telegraph(TellKind.RedShadow, new Rect(at - 0.8f, 0f, 1.6f, 0.4f), Tuning.I.whiteoutShellTell,
-                    () => boss.Stage?.Fire(new[] { FrostShell(boss, at) }));
+                stage.Telegraph(TellKind.RedShadow, new Rect(at - 0.8f, feet, 1.6f, 0.4f), Tuning.I.whiteoutShellTell,
+                    () => boss.Stage?.Fire(new[] { FrostShell(boss, at, feet + 0.4f) }));
             }
         }
 
@@ -261,16 +269,20 @@ namespace Bubblewright
         /// <summary>Crosses the floor again and again from either side, crushing the low ledges, firing frost shells in pairs.</summary>
         public sealed class Assault : BossPhase
         {
-            enum State { Rolling, Wait, Tell }
+            enum State { Rolling, Halt, Wait, Tell }
 
             State state;
-            bool told;
+            bool told, halted;
             int dir = -1, nextSide;
             float timer, shellClock, spark;
 
             /// <summary>Crossings finished: it went off the screen on the far side.</summary>
             public int Charges { get; private set; }
-            public bool Crossing => state == State.Rolling;
+            public bool Crossing => state == State.Rolling || state == State.Halt;
+            /// <summary>True while it has stopped mid-crossing with the reactor under a window of the gallery.</summary>
+            public bool Halted => state == State.Halt;
+            /// <summary>Crossings in which it halted under a window.</summary>
+            public int Halts { get; private set; }
 
             static Tuning T => Tuning.I;
 
@@ -278,6 +290,8 @@ namespace Bubblewright
             {
                 // It came in from the right, rolling left: it carries on straight across.
                 Charges = 0;
+                Halts = 0;
+                halted = false;
                 dir = -1;
                 state = State.Rolling;
                 shellClock = T.whiteoutShellEvery;
@@ -295,6 +309,13 @@ namespace Bubblewright
                 {
                     case State.Rolling:
                         Roll(boss, dt, speedScale);
+                        break;
+                    case State.Halt:
+                        // It brakes under a window, the turret still firing, then rolls on.
+                        timer -= dt * speedScale;
+                        boss.Tilt = Mathf.Sin(timer * 20f) * 0.4f;
+                        Shells(boss, dt);
+                        if (timer <= 0f) { state = State.Rolling; boss.Tilt = 0f; }
                         break;
                     case State.Wait:
                         timer -= dt * speedScale;
@@ -335,11 +356,23 @@ namespace Bubblewright
                     spark = 0.09f;
                     boss.EmitCue(BossCue.ChargeSpark, new Vector2(Mathf.Clamp(x - dir * HalfLength * 0.8f, -T.HalfWidth, T.HalfWidth), 0.1f));
                 }
-                shellClock -= dt;
-                if (shellClock <= 0f && OnScreen(boss))
+                Shells(boss, dt);
+                if (!halted)
                 {
-                    shellClock = T.whiteoutShellEvery;
-                    FireShellPair(boss);
+                    // Once per crossing it brakes with the reactor right under a window of the gallery.
+                    float stop = -dir * T.whiteoutHaltReactorX;
+                    float rx = ReactorWorld(x, dir > 0).x;
+                    if ((rx - stop) * dir >= 0f)
+                    {
+                        halted = true;
+                        Halts++;
+                        boss.SetPosition(x - (rx - stop), HalfHeight);
+                        boss.PopVisual(new Vector2(1.06f, 0.95f), 0.18f);
+                        boss.Stage.Impact(new Vector2(boss.Centre.x + dir * HalfLength, 0.5f), 0.5f);
+                        state = State.Halt;
+                        timer = T.whiteoutHaltTime;
+                        return;
+                    }
                 }
                 if (!OffScreen(boss) || x * dir < 0f) return;
                 // Off the far side: out of sight until the next charge.
@@ -351,6 +384,14 @@ namespace Bubblewright
                 if (boss.Hard) nextSide = dir > 0 ? 1 : -1; // it comes back at once from the side it just went off
                 state = State.Wait;
                 timer = boss.Hard ? 0f : T.whiteoutChargePause;
+            }
+
+            void Shells(Boss boss, float dt)
+            {
+                shellClock -= dt;
+                if (shellClock > 0f || !OnScreen(boss)) return;
+                shellClock = T.whiteoutShellEvery;
+                FireShellPair(boss);
             }
 
             /// <summary>The screen edge it will come in from glows, then it charges.</summary>
@@ -370,6 +411,7 @@ namespace Bubblewright
                 boss.Hidden = false;
                 boss.SetPosition(-dir * (T.HalfWidth + HalfLength + 0.5f), HalfHeight);
                 SetReactor(boss, true, announce: false);
+                halted = false;
                 boss.PopVisual(new Vector2(1.10f, 0.92f), 0.18f);
                 boss.EmitCue(BossCue.ChargeStart, new Vector2(side < 0 ? -T.HalfWidth + 0.5f : T.HalfWidth - 0.5f, 1.5f));
                 shellClock = T.whiteoutShellEvery * 0.6f;
@@ -412,11 +454,12 @@ namespace Bubblewright
 
             public override void Enter(Boss boss)
             {
-                // It rolls in from off the right edge and anchors.
+                // It backs in from off the right edge and anchors against the right wall, rear to the room: the reactor ends up
+                // under the window beside the ladder top, and the freeze projector on its rear faces the pods.
                 boss.Hidden = false;
                 boss.ClearAnticipate();
                 boss.Tilt = 0f;
-                SetFacing(boss, false);
+                SetFacing(boss, true);
                 SetReactor(boss, false, announce: false);
                 boss.SetPosition(T.HalfWidth + HalfLength + 0.5f, HalfHeight);
                 state = State.Drive;
@@ -448,7 +491,7 @@ namespace Bubblewright
                         {
                             state = State.Settle;
                             timer = 0.6f;
-                            stage.Impact(new Vector2(x - HalfLength, 0.5f), 1f);
+                            stage.Impact(new Vector2(x + HalfLength, 0.5f), 1f);
                             boss.PopVisual(new Vector2(1.14f, 0.86f), 0.22f);
                         }
                         break;
@@ -461,7 +504,7 @@ namespace Bubblewright
                         if (timer <= 0f) { state = State.BeamTell; told = false; }
                         break;
                     case State.BeamTell:
-                        if (told) { ShowBeam(boss, Muzzle(boss).x, true); break; }
+                        if (told) { ShowBeam(boss, BeamOrigin(boss).x, true); break; }
                         told = true;
                         StartBeamTell(boss);
                         break;
@@ -481,8 +524,8 @@ namespace Bubblewright
             {
                 var stage = boss.Stage;
                 beamY = BeamTarget(stage);
-                var from = Muzzle(boss);
-                int dir = boss.Flip ? 1 : -1;
+                var from = BeamOrigin(boss);
+                int dir = BeamDir(boss);
                 var end = TraceBeam(stage.Map, from.x, dir, beamY, T.whiteoutBeamHeight, Pods, out _);
                 var lane = new Rect(Mathf.Min(from.x, end), beamY - T.whiteoutBeamHeight * 0.5f, Mathf.Abs(end - from.x), T.whiteoutBeamHeight);
                 boss.EmitCue(BossCue.ChargeWarn, from);
@@ -498,7 +541,7 @@ namespace Bubblewright
                 timer = T.whiteoutBeamTime;
                 iceClock = 0f;
                 boss.PopVisual(new Vector2(0.96f, 1.05f), 0.14f);
-                boss.EmitCue(BossCue.ChargeStart, Muzzle(boss));
+                boss.EmitCue(BossCue.ChargeStart, BeamOrigin(boss));
                 boss.AddPart(new BossPart { Name = "beam" });
                 RefreshBeam(boss);
             }
@@ -517,7 +560,7 @@ namespace Bubblewright
                 if (iceClock <= 0f)
                 {
                     iceClock = 0.25f;
-                    PlaceBeamIce(stage.Arena, BeamEndX, boss.Flip ? 1 : -1, beamY, T.whiteoutBeamHeight);
+                    PlaceBeamIce(stage.Arena, BeamEndX, BeamDir(boss), beamY, T.whiteoutBeamHeight);
                 }
                 if (Cracked >= Pods.Count) { RemoveBeam(boss); StartOverheat(boss); return; }
                 timer -= dt * speedScale;
@@ -528,8 +571,8 @@ namespace Bubblewright
             Pod RefreshBeam(Boss boss)
             {
                 var stage = boss.Stage;
-                var from = Muzzle(boss);
-                int dir = boss.Flip ? 1 : -1;
+                var from = BeamOrigin(boss);
+                int dir = BeamDir(boss);
                 float end = TraceBeam(stage.Map, from.x, dir, beamY, T.whiteoutBeamHeight, Pods, out var pod);
                 BeamEndX = end;
                 var beam = boss.Part("beam");
@@ -544,7 +587,7 @@ namespace Bubblewright
 
             void ShowBeam(Boss boss, float fromX, bool dim)
             {
-                int dir = boss.Flip ? 1 : -1;
+                int dir = BeamDir(boss);
                 float end = dim ? TraceBeam(boss.Stage.Map, fromX, dir, beamY, T.whiteoutBeamHeight, Pods, out _) : BeamEndX;
                 int n = Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(end - fromX)), 0, MaxBeamMarkers);
                 var sprite = WhiteoutArt.BeamSegment(dim);

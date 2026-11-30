@@ -131,7 +131,7 @@ namespace Bubblewright.Tests
         public void TheReactorsRestingSpotsLineUpWithTheWindowsInTheGallery()
         {
             var spots = new Whiteout().CoreSpots;
-            Assert.AreEqual(3, spots.Count);
+            Assert.AreEqual(2, spots.Count);
             foreach (var spot in spots)
             {
                 // Open air from the reactor up to the ceiling cap: nothing solid on its column from its height up.
@@ -162,6 +162,81 @@ namespace Bubblewright.Tests
             Assert.AreEqual(HitResult.Clink, BossFight.Hit(boss, Around(spot), 1, spot), "a closed reactor is armour");
         }
 
+        // ------------------------------------------------------------------ Kokan's play-test: the start, the halts, phase 2's reach
+
+        [Test]
+        public void WickStartsUpOnTheGalleryWhereTheTankCannotTouchHim()
+        {
+            var plan = StageSpec.ById(Whiteout.ArenaName).Build(false);
+            var start = plan.wickPosition;
+            Assert.GreaterOrEqual(start.y, 9f - 1e-4f, "he stands on the gallery");
+            Assert.AreEqual(TileKind.Solid, map.Get(StageMap.Col(start.x), 8).kind);
+            var wick = new Rect(start.x - 0.5f, start.y, 1f, 1.47f);
+            stage.WickBox = wick;
+            var boss = Boss.Create(root.transform, new Whiteout(), Themes.ForWorld(4));
+            boss.Stage = stage;
+            for (int i = 0; i < 600 && !boss.Entered; i++)
+            {
+                boss.Tick(Dt, wick.center, false);
+                Assert.IsFalse(boss.ContactWith(wick), "the entrance never touches him");
+            }
+            Assert.IsFalse(Run(boss, 12f, () => boss.ContactWith(wick)), "nor does phase 1");
+        }
+
+        [Test]
+        public void EachCrossingHaltsWithTheReactorUnderAWindow()
+        {
+            var boss = Make();
+            var assault = (Whiteout.Assault)boss.Phase;
+            for (int halts = 1; halts <= 2; halts++)
+            {
+                int want = halts;
+                Assert.IsTrue(Run(boss, 25f, () => assault.Halted && assault.Halts == want), "halt " + halts);
+                var reactor = Reactor(boss);
+                Assert.IsTrue(reactor.Open);
+                var r = reactor.World(boss);
+                for (int c = StageMap.Col(r.xMin + 0.01f); c <= StageMap.Col(r.xMax - 0.01f); c++)
+                    Assert.IsFalse(map.IsSolid(c, 8), $"the gallery is open above the reactor (column {c})");
+                Assert.IsTrue(Run(boss, Tuning.I.whiteoutHaltTime + 0.2f, () => !assault.Halted), "then it rolls on");
+            }
+        }
+
+        [Test]
+        public void TheFrostShellsComeUpToTheGalleryWhenWickIsOnIt()
+        {
+            var boss = Make();
+            stage.WickBox = new Rect(-7.5f, 9f, 1f, 1.47f);
+            Assert.IsTrue(Run(boss, 10f, () => stage.Told.Any(t => t.kind == TellKind.RedShadow)));
+            Assert.IsTrue(stage.Told.Where(t => t.kind == TellKind.RedShadow).All(t => Mathf.Approximately(t.area.yMin, 9f)), "the shadow is on the gallery");
+            Assert.IsTrue(Run(boss, 2f, () => stage.Fired.Any(l => l.kind == BulletKind.Shell)));
+            var shell = stage.Fired.First(l => l.kind == BulletKind.Shell);
+            var f = Bullet.Flight.FromLaunch(shell);
+            float top = f.position.y;
+            for (int i = 0; i < 300 && !f.done; i++) { f.Step(Dt); top = Mathf.Max(top, f.position.y); }
+            Assert.Greater(top, 9.5f, "it arcs over the gallery");
+            Assert.AreEqual(9f, f.position.y, 0.6f, "and comes down on it");
+        }
+
+        [Test]
+        public void InPhaseTwoTheLadderIsClearAndTheReactorIsUnderTheWindowBesideItsTop()
+        {
+            var boss = Make();
+            ToPhase(boss, 1);
+            var siege = (Whiteout.Siege)boss.Phase;
+            Assert.IsTrue(Run(boss, 10f, () => siege.Anchored));
+            Assert.IsTrue(boss.Flip, "it backs in, rear to the room");
+            float ladderX = StageMap.CenterX(14);
+            Assert.IsTrue(map.Get(14, 0).ladder);
+            foreach (var part in boss.Parts)
+                Assert.Greater(part.World(boss).xMin, ladderX + 0.5f, part.Name + " leaves the ladder clear");
+            var r = Reactor(boss).World(boss);
+            for (int c = StageMap.Col(r.xMin + 0.01f); c <= StageMap.Col(r.xMax - 0.01f); c++)
+                Assert.IsFalse(map.IsSolid(c, 8), $"the gallery is open above the reactor (column {c})");
+            Assert.Less(r.xMin - (ladderX + 0.5f), 4f, "a few steps from the ladder top");
+            Assert.Less(Whiteout.BeamOrigin(boss).x, Reactor(boss).World(boss).xMin, "the beam comes out of its rear, toward the pods");
+            Assert.IsTrue(siege.Pods.All(p => p.X < ladderX), "the pods stand left of the ladder, in front of the beam");
+        }
+
         // ------------------------------------------------------------------ phase 1: a charge crushes low ledges, not high ones
 
         [Test]
@@ -179,8 +254,8 @@ namespace Bubblewright.Tests
                 for (int r = 0; r < Tuning.I.whiteoutCrushRows; r++)
                     Assert.AreEqual(TileKind.Empty, map.Get(c, r).kind, $"({c},{r}) is in the hull's rows and goes");
             Assert.AreEqual(gallery, Enumerable.Range(0, StageMap.Cols).Count(c => map.Get(c, 8).kind != TileKind.Empty), "the gallery on row 8 stays");
-            Assert.IsTrue(map.Get(15, 3).ladder, "a ladder stays when its tile is crushed");
-            Assert.IsTrue(map.Get(15, 8).ladder, "the ladder top stays");
+            Assert.IsTrue(map.Get(14, 3).ladder, "a ladder stays when its tile is crushed");
+            Assert.IsTrue(map.Get(14, 8).ladder, "the ladder top stays");
         }
 
         [Test]
@@ -276,9 +351,9 @@ namespace Bubblewright.Tests
         }
 
         [Test]
-        public void ThreeFrozenPodsOpenTheReactorForFourSeconds()
+        public void ThreeFrozenPodsOpenTheReactorForSixSeconds()
         {
-            Assert.AreEqual(4f, Tuning.I.whiteoutOverheat, 1e-4f);
+            Assert.AreEqual(6f, Tuning.I.whiteoutOverheat, 1e-4f); // the spec's 4 s, lengthened after Kokan's play-test: up the ladder in time
             var boss = Make();
             ToPhase(boss, 1);
             var siege = (Whiteout.Siege)boss.Phase;
@@ -305,7 +380,7 @@ namespace Bubblewright.Tests
                 stage.Arena.Tick(Dt);
                 openFor += Dt;
             }
-            Assert.AreEqual(Tuning.I.whiteoutOverheat, openFor, 0.15f, "open for about four seconds (one hit was taken)");
+            Assert.AreEqual(Tuning.I.whiteoutOverheat, openFor, 0.15f, "open for the whole overheat (one hit was taken)");
             Assert.IsFalse(Reactor(boss).Open);
             Assert.AreEqual(0, siege.Cracked, "the pods are whole again for the next round");
         }
