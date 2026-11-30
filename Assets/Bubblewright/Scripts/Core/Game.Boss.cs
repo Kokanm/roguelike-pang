@@ -391,11 +391,23 @@ namespace Bubblewright
             Sfx.Play(Sound.PhaseBreak, 0.85f, 0.95f);
         }
 
+        /// <summary>
+        /// The boss has fallen: the floor it opened closes again so Wick can walk to the road doors. Not while Wick is below
+        /// the floor line (falling into the pit); his gap fall puts him back on safe footing first.
+        /// </summary>
+        void RestoreFloorAfterBoss()
+        {
+            if (arena == null || arena.OpenedGapCount == 0 || wick == null || wick.FeetY < 0f) return;
+            arena.CloseOpenedGaps();
+            fx.Debris(new Vector2(0f, 0.2f), CurrentTheme.tileFill, CurrentTheme.tileCap, 18);
+        }
+
         float bossDebrisClock;
         int bossDefeatPops;
 
         void TickBossDefeat(float dt)
         {
+            RestoreFloorAfterBoss();
             boss.Tick(dt, WickCentre, false);
             bossDebrisClock += dt;
             if (bossDebrisClock >= 0.09f && boss.DyingTime < T.bossDeathShake)

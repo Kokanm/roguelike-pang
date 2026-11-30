@@ -44,6 +44,7 @@ namespace Bubblewright
         readonly List<TempTile> temps = new List<TempTile>();
         readonly List<FlashingPipe> pipes = new List<FlashingPipe>();
         readonly bool[] hatchUnlocked = new bool[StageMap.MaxStoreys];
+        readonly List<int> openedGaps = new List<int>();
 
         float hazardSpeed, hazardStop;
 
@@ -145,9 +146,26 @@ namespace Bubblewright
             {
                 if (map.IsGap(c)) continue;
                 map.SetGap(c, true);
+                openedGaps.Add(c);
                 opened++;
             }
             return opened;
+        }
+
+        /// <summary>Ground columns a boss opened with OpenFloorGap that are still open.</summary>
+        public int OpenedGapCount => openedGaps.Count;
+
+        /// <summary>
+        /// Closes every ground column the boss opened (the stage's own gaps stay), so the road doors, which stand on the
+        /// floor, can be reached once the boss has fallen. Returns how many columns it closed.
+        /// </summary>
+        public int CloseOpenedGaps()
+        {
+            if (map == null) return 0;
+            int closed = openedGaps.Count;
+            foreach (int c in openedGaps) map.SetGap(c, false);
+            openedGaps.Clear();
+            return closed;
         }
 
         /// <summary>Changes the surface of a tile, or of the ground when r is -1. False for an empty cell or a gap.</summary>

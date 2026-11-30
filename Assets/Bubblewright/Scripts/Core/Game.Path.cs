@@ -203,6 +203,7 @@ namespace Bubblewright
         /// </summary>
         void TickPath(float dt)
         {
+            RestoreFloorAfterBoss();
             TickDoors(dt);
             if (pathArrived)
             {

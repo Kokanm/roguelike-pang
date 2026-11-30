@@ -258,6 +258,20 @@ namespace Bubblewright.Tests
             Assert.AreEqual(Surface.Ice, map.GetGround(20));
         }
 
+        [Test]
+        public void CloseOpenedGapsClosesOnlyTheFloorTheBossOpened()
+        {
+            var map = StageMap.Flat();
+            map.SetGap(2, true); // the stage's own gap
+            var arena = new ArenaEvents(map);
+            Assert.AreEqual(StageMap.Cols - 1, arena.OpenFloorGap(0, StageMap.Cols - 1));
+            Assert.AreEqual(StageMap.Cols - 1, arena.OpenedGapCount);
+            Assert.AreEqual(StageMap.Cols - 1, arena.CloseOpenedGaps());
+            for (int c = 0; c < StageMap.Cols; c++) Assert.AreEqual(c == 2, map.IsGap(c), $"column {c}");
+            Assert.AreEqual(0, arena.OpenedGapCount);
+            Assert.AreEqual(0, arena.CloseOpenedGaps(), "nothing left to close");
+        }
+
         // ---------------------------------------------------------------- rising hazard
 
         [Test]
