@@ -508,17 +508,20 @@ namespace Bubblewright
         [Tooltip("Rows from the floor up that its hull sweeps clear: every tile below this row count is crushed when it passes (ledges above it are safe).")]
         public int whiteoutCrushRows = 7;
         [Tooltip("Phase 1: speed of a charge across the floor (units per second) and the edge glow before it; seconds it waits out of sight between charges (none on the hard road, which charges again at once from the other side).")]
-        public float whiteoutChargeSpeed = 9f;
+        public float whiteoutChargeSpeed = 8f;
         public float whiteoutChargeTell = 0.8f;
         public float whiteoutChargePause = 1f;
+        [Tooltip("Once per crossing it brakes for this many seconds with the reactor this far from the middle (units), right under a window of the gallery.")]
+        public float whiteoutHaltTime = 2.2f;
+        public float whiteoutHaltReactorX = 3f;
         [Tooltip("Frost shells in pairs: seconds between pairs while it is on screen, the red shadow before each, and how far apart (units) the pair lands either side of Wick.")]
         public float whiteoutShellEvery = 1.8f;
         public float whiteoutShellTell = 0.7f;
         public float whiteoutShellSpread = 1.7f;
         [Tooltip("Seconds an ice block made by a frost shell or the freeze beam lasts before it melts.")]
         public float whiteoutIceLife = 10f;
-        [Tooltip("Phase 2: where its centre anchors (units from the middle, on the right), and the speed it drives there.")]
-        public float whiteoutAnchorX = 7f;
+        [Tooltip("Phase 2: where its centre anchors, backed into the right wall (units from the middle), and the speed it backs in.")]
+        public float whiteoutAnchorX = 8.1f;
         public float whiteoutDriveSpeed = 12f;
         [Tooltip("Freeze beam: edge shadow before it, how long it sweeps, the rest after it, its thickness, how fast it follows Wick's height (units per second) and the lowest and highest it goes.")]
         public float whiteoutBeamTell = 0.8f;
@@ -531,7 +534,7 @@ namespace Bubblewright
         [Tooltip("Seconds the beam must rest on a coolant pod before it freezes and cracks.")]
         public float whiteoutPodFreeze = 1f;
         [Tooltip("Seconds the reactor stays open once all three pods are cracked, and the hits it takes before it shuts early.")]
-        public float whiteoutOverheat = 4f;
+        public float whiteoutOverheat = 6f;
         public int whiteoutHitsPerOverheat = 4;
         [Tooltip("Homing ice missiles per salvo (calm road, hard road), edge glow before it, seconds between missiles, turn rate (degrees per second) and life (seconds).")]
         public int whiteoutMissiles = 2;
