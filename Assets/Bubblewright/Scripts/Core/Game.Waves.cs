@@ -125,30 +125,5 @@ namespace Bubblewright
                 if (markerLines[i]) markerLines[i].gameObject.SetActive(false);
             }
         }
-
-        // ------------------------------------------------------------------ HUD
-
-        /// <summary>One pip per wave beside the storm timer text: filled while the wave is still to come, hollow once called.</summary>
-        void DrawWavePips(Vector2 topLeft, Vector2 topRight, float pad, int k)
-        {
-            if (waves == null || waves.Total == 0) return;
-            float centre = (topLeft.x + topRight.x) * 0.5f;
-            float y = topLeft.y + pad + 3.5f * k + (boss != null ? 4 * k : 0);
-            float size = 5 * k;
-            for (int i = 0; i < waves.Total; i++)
-            {
-                var r = new Rect(Mathf.Round(centre + 22 * k + i * 9 * k), Mathf.Round(y), size, size);
-                bool coming = i >= waves.Total - waves.WavesLeft;
-                if (coming)
-                {
-                    FillRect(r, Palette.Cream);
-                    continue;
-                }
-                FillRect(new Rect(r.x, r.y, r.width, k), Palette.Cream);
-                FillRect(new Rect(r.x, r.yMax - k, r.width, k), Palette.Cream);
-                FillRect(new Rect(r.x, r.y, k, r.height), Palette.Cream);
-                FillRect(new Rect(r.xMax - k, r.y, k, r.height), Palette.Cream);
-            }
-        }
     }
 }

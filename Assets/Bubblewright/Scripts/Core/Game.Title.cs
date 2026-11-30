@@ -161,7 +161,7 @@ namespace Bubblewright
             if (confirmingNewRun)
                 Centered("This replaces your saved run.", top + 40 * k, 8 * k, UiText.Primary);
 
-            bool canHover = !Application.isMobilePlatform;
+            bool canHover = !TouchControlsView.IsMobile;
             Vector2 mouse = Event.current.mousePosition;
             bool mouseMoved = (mouse - lastMouse).sqrMagnitude > 0.5f;
             lastMouse = mouse;

@@ -252,32 +252,6 @@ namespace Bubblewright
 
         // ------------------------------------------------------------------ HUD
 
-        /// <summary>
-        /// Right of the hearts: the weapon icon and "x ammo", then the head icon and its count. Returns the width used,
-        /// so the stage label moves right of it.
-        /// </summary>
-        float DrawWeaponHud(float x, float y, int k)
-        {
-            if (run == null) return 0f;
-            float start = x;
-            x = DrawSlotHud(run.Weapon, run.WeaponAmmo, x, y, k);
-            x = DrawSlotHud(run.Head, run.HeadAmmo, x, y, k);
-            return x - start;
-        }
-
-        float DrawSlotHud(WeaponSpec spec, int ammo, float x, float y, int k)
-        {
-            if (spec == null) return x;
-            var tex = spec.IconTexture;
-            if (tex == null) return x;
-            x += 4 * k;
-            GUI.DrawTexture(new Rect(x, y, tex.width * k, tex.height * k), tex);
-            x += tex.width * k + 2 * k;
-            string text = $"x{ammo}";
-            Label(text, x, y + Mathf.Max(0, tex.height - 9) * 0.5f * k, UiText.Primary, TextAnchor.UpperLeft, 40 * k);
-            return x + textStyle.CalcSize(new GUIContent(text)).x;
-        }
-
         /// <summary>The weapon's name, small, for a second after its crate is taken.</summary>
         void DrawWeaponBanner(int k)
         {

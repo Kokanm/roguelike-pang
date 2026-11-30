@@ -28,11 +28,18 @@ namespace Bubblewright
         public static float PauseItemsTitleY(float screenHeight, int k) => PauseHintY(screenHeight, k) + 14 * k;
         public static float PauseGridTop(float screenHeight, int k) => PauseItemsTitleY(screenHeight, k) + 12 * k;
 
-        /// <summary>Lines of keyboard and pad controls at the foot of the pause screen (desktop only).</summary>
+        /// <summary>Lines of keyboard and pad controls at the foot of the pause screen (desktop).</summary>
         public static readonly string[] ControlLines =
         {
             "Move A/D or arrows  ·  Climb W/S  ·  Fire Space  ·  Jump L/Shift  ·  Weapon I/U",
             "Pad: stick + A fire, B/Y jump, RT/RB weapon  ·  F1 hitboxes  ·  F3 next stage",
+        };
+
+        /// <summary>Lines of touch controls at the foot of the pause screen (mobile).</summary>
+        public static readonly string[] TouchControlLines =
+        {
+            "Left side: drag to move, drag up/down on ladders",
+            "Right side: Fire, Jump, and Weapon buttons",
         };
 
         public static float PauseControlsY(float screenHeight, int k) => screenHeight - (4 + 11 * ControlLines.Length) * k;

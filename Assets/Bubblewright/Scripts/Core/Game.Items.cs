@@ -29,9 +29,9 @@ namespace Bubblewright
                 if (run.Head != null) DrawPauseItem(rects[i++], run.Head.IconTexture, run.Head.Name, $"ammo {run.HeadAmmo}", k);
             }
 
-            if (touchUi) return;
+            var lines = touchUi ? ItemsLayout.TouchControlLines : ItemsLayout.ControlLines;
             float y = ItemsLayout.PauseControlsY(Screen.height, k);
-            foreach (var line in ItemsLayout.ControlLines)
+            foreach (var line in lines)
             {
                 Centered(line, y, 8 * k, UiText.Secondary);
                 y += 11 * k;

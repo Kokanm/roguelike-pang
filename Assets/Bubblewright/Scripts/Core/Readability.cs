@@ -18,6 +18,7 @@ namespace Bubblewright
 
         // How dark the backing panels are. Plates sit behind banner text; Dim covers the stage under the upgrade cards.
         public const float PlateAlpha = 0.8f;
+        public const float HudPanelAlpha = 0.82f;
         public const float DimAlpha = 0.7f;
         public const float TimerTrackAlpha = 0.6f;
 
@@ -25,6 +26,7 @@ namespace Bubblewright
         // The Theme overloads give each theme's own backgrounds; the parameterless ones are the worst case over all themes.
         public static Color SkyOf(Theme theme) => theme.Brightest;
         public static Color Plate(Theme theme) => Over(Palette.Ink, PlateAlpha, SkyOf(theme));
+        public static Color HudPanel(Theme theme) => Over(Palette.Ink, HudPanelAlpha, SkyOf(theme));
         public static Color Dimmed(Theme theme) => Over(Palette.Ink, DimAlpha, SkyOf(theme));
         public static Color GroundStripOf(Theme theme) => theme.strip;
         public static Color TimerTrack(Theme theme) => Over(Palette.Ink, TimerTrackAlpha, SkyOf(theme));
@@ -62,8 +64,12 @@ namespace Bubblewright
 
         public static IEnumerable<(string name, Color text, Color background)> TextPairs(Theme theme)
         {
-            Color sky = SkyOf(theme), plate = Plate(theme), dimmed = Dimmed(theme), strip = GroundStripOf(theme), panel = DebugPanel(theme);
+            Color sky = SkyOf(theme), plate = Plate(theme), hud = HudPanel(theme), dimmed = Dimmed(theme), strip = GroundStripOf(theme), panel = DebugPanel(theme);
             yield return ("HUD stage and score on the sky", Primary, sky);
+            yield return ("HUD pill primary text", Primary, hud);
+            yield return ("HUD pill secondary text", Secondary, hud);
+            yield return ("HUD pill accent text", Accent, hud);
+            yield return ("HUD pill warning text", Warning, hud);
             yield return ("Score line on the sky", Accent, sky);
             yield return ("Banner on a plate", Primary, plate);
             yield return ("Score line on a plate", Accent, plate);
@@ -114,6 +120,9 @@ namespace Bubblewright
             yield return ("Menu button border on a plate", Palette.Lilac, plate);
             yield return ("Hovered menu button border on a plate", Palette.Mint, plate);
             yield return ("Pause button border on the sky", Palette.Mist, sky);
+            yield return ("HUD pill border on the sky", Palette.Mist, sky);
+            yield return ("Active HUD pill border on the sky", Palette.Mint, sky);
+            yield return ("Warning HUD pill border on the sky", Palette.Lemon, sky);
             yield return ("Timer bar", Palette.Mint, track);
             yield return ("Boss health bar", theme.tileCap, track);
             yield return ("Boss health bar leading edge", Palette.Cream, track);

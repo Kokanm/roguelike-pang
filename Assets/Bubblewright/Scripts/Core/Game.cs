@@ -187,6 +187,7 @@ namespace Bubblewright
             newBest = false;
             newUnlocks = null;
             testStageIndex = -1;
+            ResetHudState();
             StartStage();
         }
 
@@ -281,6 +282,7 @@ namespace Bubblewright
 
             float realDt = Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
             float dt = Mathf.Min(Time.deltaTime, 1f / 30f) * DebugTimeScale.Scale(debug.slowMoStep);
+            TickHud(realDt);
 
             if (hitStop.Active) // hit-stop: buffer presses so input never feels dropped, and keep decaying camera shake
             {
@@ -772,46 +774,8 @@ namespace Bubblewright
             Vector2 anchor = HudAnchorWorld(camPanY);
             Vector2 topLeft = WorldToGui(anchor);
             Vector2 topRight = WorldToGui(new Vector2(-anchor.x, anchor.y));
-            float pad = 6 * k;
-
-            // On a boss stage the health bar takes the top of the screen and the rest of the HUD moves down under it.
-            float hudDrop = boss != null ? 14 * k : 0f;
-
-            // Hearts as little flames, top left
-            var flame = PlaceholderArt.I.Flame;
-            var ft = flame.texture;
-            for (int i = 0; i < run.MaxHearts; i++)
-            {
-                GUI.color = i < wick.Hearts ? Color.white : new Color(1f, 1f, 1f, 0.25f);
-                GUI.DrawTexture(new Rect(topLeft.x + pad + i * (ft.width + 2) * k, topLeft.y + pad + hudDrop, ft.width * k, ft.height * k), ft);
-            }
-            GUI.color = Color.white;
-            float heartsEnd = topLeft.x + pad + run.MaxHearts * (ft.width + 2) * k;
-            heartsEnd += DrawWeaponHud(heartsEnd, topLeft.y + pad + hudDrop, k); // held weapon and head, with their ammo
-            Label(StageLabel(), heartsEnd + 4 * k, topLeft.y + pad + 2 * k + hudDrop, UiText.Primary, TextAnchor.UpperLeft, 200 * k);
-
-            // Pause button in the top right corner, the score just left of it.
-            pauseButtonRect = new Rect(topRight.x - pad - 14 * k, topLeft.y + pad - k + hudDrop, 14 * k, 14 * k);
-            DrawPauseButton(pauseButtonRect, k);
-            Label($"{run.Score:000000}", pauseButtonRect.x - 6 * k - 200 * k, topLeft.y + pad + 2 * k + hudDrop, UiText.Primary, TextAnchor.UpperRight, 200 * k);
-
-            if (state != State.Path) DrawStormTimer(topLeft, topRight, pad, k);
-            if (boss != null && state != State.Path && state != State.Pick) DrawBossBar(topLeft, topRight, pad, k);
-            var hardDebuff = run.CurrentDebuff;
-            if (hardDebuff != null)
-                Label($"HARD ROAD: {hardDebuff.Name.ToUpperInvariant()}", topLeft.x + pad, topLeft.y + pad + 16 * k + hudDrop, UiText.Warning, TextAnchor.UpperLeft, 300 * k);
-            string cheats = DebugSummary();
-            if (cheats != null) Label(cheats, topLeft.x + pad, topLeft.y + pad + (hardDebuff != null ? 26 : 16) * k + hudDrop, UiText.Warning, TextAnchor.UpperLeft, 300 * k);
-
-            bool touchUi = Application.isMobilePlatform || input.TouchUsed;
-            // The pause screen lists the items and controls in full (Game.Items.cs), so the footer hides while paused.
-            if (!touchUi && !paused)
-            {
-                Vector2 strip = WorldToGui(new Vector2(-T.HalfWidth, camPanY - T.groundStrip * 0.5f));
-                Label("A/D or Left/Right: move   W/S or Up/Down: climb   Space: fire   L/Shift: jump   I/U: weapon   Pad: stick/d-pad + A, B/Y jump, RT/RB weapon   1-4: spawn   5: roller   6: steel   7: ceramic   8: ceramic roller   9: weapon crate   F1: hitboxes   F3: next stage",
-                    strip.x + pad, strip.y - 10 * k, UiText.Secondary, TextAnchor.UpperLeft, Screen.width);
-                Label($"BUILD: {run.BuildSummary()}", strip.x + pad, strip.y + 2 * k, UiText.Primary, TextAnchor.UpperLeft, Screen.width);
-            }
+            bool touchUi = TouchControlsView.IsMobile || input.TouchUsed;
+            DrawHud(topLeft, topRight, k, touchUi);
             string best = newBest ? $"NEW BEST {bestScore}" : $"BEST {bestScore}";
 
             switch (state)
@@ -887,40 +851,11 @@ namespace Bubblewright
             if (paused) DrawPause(k, touchUi);
         }
 
-        /// <summary>"WORLD 2-3 FOREST", or "WORLD 2 BOSS" on the last stage of a world.</summary>
-        string StageLabel()
-        {
-            string label = run.IsBossStage ? $"WORLD {run.World} BOSS" : $"WORLD {run.World}-{run.StageInWorld} {run.WorldName.ToUpperInvariant()}";
-            if (Map != null && Map.Storeys > 1) label += $"   FLOOR {activeStorey + 1}/{Map.Storeys}";
-            return label;
-        }
-
         string NextStageLabel()
         {
             int next = run.Stage + 1;
             int w = Run.WorldOf(next), i = Run.StageInWorldOf(next);
             return Run.IsBossStageNumber(next) ? $"WORLD {w} BOSS" : $"WORLD {w}-{i} {Run.WorldNameOf(w).ToUpperInvariant()}";
-        }
-
-        /// <summary>A thin bar across the top of the arena: mint, then blinking lemon near the end, coral once the storm hits.</summary>
-        void DrawStormTimer(Vector2 topLeft, Vector2 topRight, float pad, int k)
-        {
-            float limit = Mathf.Max(1f, StageTimeLimit);
-            float left = Mathf.Max(0f, limit - stormClock);
-            var track = new Rect(topLeft.x + pad, topLeft.y + 2 * k, topRight.x - topLeft.x - 2 * pad, 2 * k);
-            FillRect(track, WithAlpha(Palette.Ink, UiText.TimerTrackAlpha));
-
-            bool warn = !storm && left <= T.stormWarning;
-            bool blinkOff = warn && Mathf.FloorToInt(Time.unscaledTime * 4f) % 2 == 1 && !paused;
-            Color fill = storm ? Palette.Coral : warn ? Palette.Lemon : Palette.Mint;
-            if (storm) fill.a = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 10f);
-            float w = storm ? track.width : track.width * (left / limit);
-            if (!blinkOff) FillRect(new Rect(track.x, track.y, w, track.height), fill);
-
-            string text = storm ? "STORM" : $"{Mathf.FloorToInt(Mathf.Ceil(left) / 60f)}:{Mathf.CeilToInt(left) % 60:00}";
-            // On a boss stage the text moves down to the row under the health bar.
-            Centered(text, topLeft.y + pad + 2 * k + (boss != null ? 4 * k : 0), 8 * k, storm || warn ? UiText.Warning : UiText.Primary);
-            DrawWavePips(topLeft, topRight, pad, k);
         }
 
         GUIStyle cardStyle;
@@ -950,7 +885,7 @@ namespace Bubblewright
             float h = 84 * k;
             float x0 = (Screen.width - (choices.Count * w + (choices.Count - 1) * gap)) * 0.5f;
             float top = cy - 44 * k;
-            bool canHover = !Application.isMobilePlatform;
+            bool canHover = !TouchControlsView.IsMobile;
 
             // Hit-test against the resting card positions, so the lift never makes the hover flicker.
             // Only a moving mouse takes the highlight, so a resting cursor does not fight the arrow keys.

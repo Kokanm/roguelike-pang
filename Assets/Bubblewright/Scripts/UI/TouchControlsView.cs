@@ -19,6 +19,18 @@ namespace Bubblewright
         float heldGauge = -1f;
         static readonly Color DimTint = new Color(0.5f, 0.5f, 0.55f, 1f);
 
+        public static bool IsMobile => UnityEngine.Device.Application.isMobilePlatform;
+
+        public bool Visible { get; private set; }
+        public bool WeaponVisible { get; private set; }
+        public bool PadActive { get; private set; }
+        public bool NearLadder { get; private set; }
+        public float LabelY { get; private set; }
+        public Vector3 MoveHintPosition => hint != null ? hint.transform.position : Vector3.zero;
+        public Vector3 FireButtonPosition => fire != null ? fire.transform.position : Vector3.zero;
+        public Vector3 JumpButtonPosition => jump != null ? jump.transform.position : Vector3.zero;
+        public Vector3 WeaponButtonPosition => weapon != null ? weapon.transform.position : Vector3.zero;
+
         /// <summary>The weapon in the weapon slot and its ammo, or null to hide the weapon button. Set before Refresh.</summary>
         public void ShowWeapon(WeaponSpec spec, int ammo, bool dimmed = false, float gauge = -1f)
         {
@@ -60,12 +72,17 @@ namespace Bubblewright
 
         public void Refresh(GameInput input, Tuning t, bool nearLadder = false, float camPanY = 0f)
         {
-            bool show = Application.isMobilePlatform || input.TouchUsed;
-            float stripMid = camPanY - t.groundStrip * 0.5f - 0.2f;
+            bool show = IsMobile || input.TouchUsed;
             float px = 1f / t.pixelsPerUnit;
+            // Raised slightly in the ground strip so FIRE / JUMP / WEAPON labels fit cleanly underneath.
+            float stripMid = camPanY - t.groundStrip * 0.5f + 0.2f;
+            Visible = show;
+            PadActive = input.PadActive;
+            NearLadder = nearLadder;
+            LabelY = stripMid - 23f * px - 1f * px;
 
             // Anchor to the visible screen edges (inside the safe area), not the arena, so thumbs reach them.
-            var safe = Screen.safeArea;
+            var safe = UnityEngine.Device.Screen.safeArea;
             float leftX = cam.ScreenToWorldPoint(new Vector3(safe.xMin, 0f, 0f)).x;
             float rightX = cam.ScreenToWorldPoint(new Vector3(safe.xMax, 0f, 0f)).x;
             Vector2 hintPos = new Vector2(leftX + 4f, stripMid);
@@ -93,6 +110,7 @@ namespace Bubblewright
 
             // Weapon: same size again, 3.5 units left of jump, only while a weapon is held. Excluded from the fire area.
             bool showWeapon = show && heldWeapon != null;
+            WeaponVisible = showWeapon;
             weapon.enabled = weaponAmmo.enabled = showWeapon;
             if (showWeapon)
             {
