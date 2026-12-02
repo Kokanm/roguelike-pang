@@ -127,6 +127,10 @@ namespace Bubblewright
             public override void Enter(Boss boss)
             {
                 SetShape(boss, UpPose);
+                // Kokan's play-test: Wick has to jump over the lip and into the mouth to shoot the clapper, so in this
+                // phase touching the bell does not hurt. Its rings and the ceiling crush still do.
+                boss.Part("wall left").Harmless = true;
+                boss.Part("wall right").Harmless = true;
                 level = target = T.bellStartLevel;
                 tollTimer = T.bellTollEvery;
                 told = false;

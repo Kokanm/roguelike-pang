@@ -227,12 +227,24 @@ namespace Bubblewright.Tests
         }
 
         [Test]
-        public void WickCanFallIntoTheMouthAndOnlyTheWallsHurt()
+        public void InPhaseOneWickCanJumpOverTheLipAndIntoTheMouthWithoutBeingHurt()
         {
             var boss = Make();
             boss.SetPosition(0f, 5.3f);
             Assert.IsFalse(boss.ContactWith(new Rect(-0.5f, 4f, 1f, 1.47f)), "inside the bowl");
-            Assert.IsTrue(boss.ContactWith(new Rect(-4.3f, 4f, 1f, 1.47f)), "the wall");
+            Assert.IsFalse(boss.ContactWith(new Rect(-4.3f, 7.5f, 1f, 1.47f)), "crossing the lip");
+            Assert.IsFalse(boss.ContactWith(new Rect(-4.3f, 4f, 1f, 1.47f)), "against the wall");
+        }
+
+        [Test]
+        public void InLaterPhasesTheBellsWallsHurt()
+        {
+            var boss = Make();
+            ToPhase(boss, 1);
+            var wall = boss.Part("wall left").World(boss);
+            Assert.IsTrue(boss.ContactWith(new Rect(wall.center.x - 0.5f, wall.center.y - 0.7f, 1f, 1.47f)));
+            var bowl = boss.Part("base").World(boss);
+            Assert.IsFalse(boss.ContactWith(new Rect(bowl.center.x - 0.5f, bowl.yMax, 1f, 1.47f)), "the bowl stays harmless");
         }
 
         // ------------------------------------------------------------------ phase 2: lights out
